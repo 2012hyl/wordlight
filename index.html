@@ -242,6 +242,7 @@
   .feedback.bad{color:var(--red)}
 
   .after{padding-top:2px}
+  .after .btn{width:100%;margin-top:14px}
   .after-row{display:flex;gap:10px;margin-top:14px}
   .after-row .btn-primary{flex:1}
   .after-row .btn-ghost{flex:0 0 auto;min-width:104px}
@@ -348,6 +349,7 @@
   .tally-row b.no{color:var(--red)}
   .tally-row b.miss{color:var(--sub);opacity:.6}
   .next-review{font-size:11.5px;color:var(--sub);letter-spacing:.04em;margin:18px 0 0}
+  .result-err{font-size:11.5px;color:var(--red);margin:10px 0 0;line-height:1.5}
   .card.result .actions{width:100%;margin-top:26px;padding-top:0}
 
   /* ---------------- footer ---------------- */
@@ -389,6 +391,8 @@
   .home-stat{text-align:center}
   .home-stat b{display:block;font-family:var(--serif);font-size:21px;font-weight:500;letter-spacing:-.01em}
   .home-stat span{display:block;font-size:10px;letter-spacing:.1em;color:var(--sub);margin-top:4px}
+  .home-link{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--sub);font:500 11px var(--sans);letter-spacing:.06em;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .home-link:hover{color:var(--ink)}
 
   /* ---------------- settings ---------------- */
   .card.settings{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding-bottom:34px}
@@ -419,7 +423,35 @@
   }
   .set-link:hover{border-color:var(--amber);background:var(--amber-soft)}
 
-  /* ---------------- toast ---------------- */
+  /* ---------------- 周报 ---------------- */
+  .card.report{justify-content:flex-start;padding:26px 22px 24px;text-align:center;overflow-y:auto}
+  .rep-kicker{font-size:10.5px;letter-spacing:.24em;color:var(--sub);margin:8px 0 10px}
+  .rep-title{font-family:var(--serif);font-size:30px;font-weight:500;letter-spacing:.04em;margin:0}
+  .rep-lead{font-size:12px;color:var(--sub);line-height:1.7;margin:8px 0 18px}
+  .rep-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+  .rep-cell{padding:14px 8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+  .rep-cell b{display:block;font-family:var(--serif);font-size:26px;font-weight:500;letter-spacing:.02em}
+  .rep-cell span{font-size:11px;color:var(--sub)}
+  .rep-line{font-size:12px;color:var(--sub);margin:0 0 6px;line-height:1.6}
+  .rep-err{font-size:12px;color:var(--red);margin:0 0 18px;line-height:1.6}
+  .err-profile{text-align:left;margin:0 0 20px}
+  .err-head{font-size:10px;letter-spacing:.18em;color:var(--sub);margin-bottom:8px;font-weight:600}
+  .err-row{background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .err-main{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .err-main b{font-size:13px;font-weight:600}
+  .err-main span{font-size:10.5px;color:var(--sub);white-space:nowrap}
+  .err-words{font:10.5px var(--mono);color:var(--sub);margin:5px 0 0;line-height:1.6;letter-spacing:.01em}
+  .err-practice{margin-top:8px;border:1px dashed var(--line);background:transparent;border-radius:8px;padding:4px 10px;font:500 11px var(--sans);color:var(--ink);cursor:pointer}
+  .err-practice:hover{border-color:var(--amber);color:var(--amber)}
+  .err-empty{font-size:12px;color:var(--sub);line-height:1.6;margin:0}
+  .coach{padding-top:4px}
+  .coach-sum,.coach-diag{font-size:13.5px;line-height:1.75;color:var(--ink);text-align:left;margin:12px 0}
+  .coach-diag{color:var(--sub)}
+  .coach-plan{text-align:left;background:var(--bg);border-radius:14px;padding:13px 14px;font-size:13px;line-height:1.7;margin-top:14px}
+  .coach-plan b{font-weight:600}
+  .coach-status{font-size:11px;color:var(--sub);line-height:1.6;margin:12px 0 0}
+  .btn-sm{height:40px;font-size:13px;margin-top:10px}
+  .btn:disabled{opacity:.5;cursor:default}
   .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--ink);color:var(--card);font-size:12.5px;letter-spacing:.02em;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s;z-index:50;pointer-events:none}
   .toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -444,6 +476,7 @@
 
 <script src="data/words.js"></script>
 <script src="data/pron.js"></script>
+<script src="data/coach.js"></script>
 <script>
 (function () {
   'use strict';
@@ -489,7 +522,7 @@
 
 
   /* ----------------------------- 设置与进度 ----------------------------- */
-  var SET_DEF = { options: 3, daily: 5, read: true, accent: 'uk', auto: true, rate: 1, listenReview: true, theme: null };
+  var SET_DEF = { options: 3, daily: 5, read: true, accent: 'uk', auto: true, rate: 1, listenReview: true, reviewCap: 20, theme: null };
 
   function readJSON(key, fallback) {
     try {
@@ -507,7 +540,68 @@
 
   var prog = readJSON('dw.progress', { last: null, doneDate: null, done: 0, streak: 0, goalDate: null, goal: 0 });
   var srs = readJSON('dw.srs', {});
+  var EV = readJSON('dw.events', []);
+  if (!(EV instanceof Array)) EV = [];
   var INTERVAL = [0, 1, 3, 7, 14, 30];
+  var wordStart = 0;
+
+  function logEvent(e) {
+    e.t = Date.now();
+    e.d = dayStr(0);
+    EV.push(e);
+    if (EV.length > 3000) EV.splice(0, EV.length - 3000);
+    writeJSON('dw.events', EV);
+  }
+
+  function weeklyStats(days) {
+    days = days || 7;
+    var from = Date.now() - days * 86400000;
+    var evs = EV.filter(function (e) { return e && e.t >= from; });
+    var n = evs.length;
+    var first = 0, recOk = 0, spOk = 0, rdN = 0, rdOk = 0, listenN = 0, skipRead = 0;
+    var msSum = 0, msN = 0, errs = {};
+    evs.forEach(function (e) {
+      if (e.tries === 0 && e.rec && e.sp) first += 1;
+      if (e.rec) recOk += 1;
+      if (e.sp) spOk += 1;
+      if (e.rd !== null && e.rd !== undefined) { rdN += 1; if (e.rd) rdOk += 1; }
+      else skipRead += 1;
+      if (e.listen) listenN += 1;
+      if (typeof e.ms === 'number' && e.ms > 0 && e.ms < 600000) { msSum += e.ms; msN += 1; }
+      var w = String(e.err || '');
+      if (w) {
+        if (/([bcdfglmnprst])\1/.test(w)) errs['双写辅音'] = (errs['双写辅音'] || 0) + 1;
+        if (/tion|sion/.test(w)) errs['-tion / -sion'] = (errs['-tion / -sion'] || 0) + 1;
+        if (/ie|ei/.test(w)) errs['ie / ei'] = (errs['ie / ei'] || 0) + 1;
+        if (/ough|augh|eigh/.test(w)) errs['ough / augh'] = (errs['ough / augh'] || 0) + 1;
+      }
+    });
+    var errTop = Object.keys(errs).sort(function (a, b) { return errs[b] - errs[a]; }).slice(0, 3).map(function (k) { return { name: k, n: errs[k] }; });
+    var today = dayStr(0);
+    var activeDays = {};
+    evs.forEach(function (e) { activeDays[e.d] = 1; });
+    return {
+      days: days,
+      words: n,
+      firstTry: n ? Math.round(first / n * 100) : 0,
+      recRate: n ? Math.round(recOk / n * 100) : 0,
+      spRate: n ? Math.round(spOk / n * 100) : 0,
+      rdN: rdN,
+      rdRate: rdN ? Math.round(rdOk / rdN * 100) : null,
+      listenN: listenN,
+      skipRead: skipRead,
+      avgMs: msN ? Math.round(msSum / msN) : null,
+      errTop: errTop,
+      activeDays: Object.keys(activeDays).length,
+      todayWords: evs.filter(function (e) { return e.d === today; }).length,
+      learned: Object.keys(srs).length,
+      dueNow: dueCount(),
+      streak: prog.streak || 0,
+      daily: dailyTarget(),
+      reviewCap: Math.min(40, Math.max(5, cfgGet('reviewCap') || 20)),
+      weakWords: weakWords(srs)
+    };
+  }
 
   function dayNum() {
     var d = new Date();
@@ -570,6 +664,21 @@
     cur.seen = today;
     srs[WORD.word] = cur;
     writeJSON('dw.srs', srs);
+
+    logEvent({
+      w: WORD.word,
+      rec: state.rec === true,
+      sp: state.sp === true,
+      rd: state.rd === true ? true : (state.rd === false ? false : null),
+      listen: !!state.listen,
+      tries: state.tries || 0,
+      ms: Math.max(0, Date.now() - wordStart),
+      box: cur.b,
+      err: state.errSample || '',
+      heard: state.heard || '',
+      tags: (state.errTags || []).concat(state.pickTag ? [state.pickTag] : []),
+      pick: state.pickWord || ''
+    });
   }
   function nextReviewText() {
     var s = srs[WORD.word];
@@ -702,6 +811,9 @@
     $('#gearBtn').hidden = mode !== 'home';
     $('#backBtn').hidden = mode === 'home';
     $('#backBtn').innerHTML = learn ? ICONS.x : ICONS.back;
+    if (learn) $('#backBtn').onclick = goHome;
+    else if (mode === 'report') $('#backBtn').onclick = goSettings;
+    else $('#backBtn').onclick = goHome;
     document.body.setAttribute('data-page', mode);
   }
 
@@ -717,6 +829,13 @@
     state.recorded = false; state.listening = false;
     state.recBusy = false;
     state.netRetry = false;
+    state.errSample = '';
+    state.errTags = [];
+    state.pickZh = '';
+    state.pickWord = '';
+    state.pickTag = '';
+    state.heard = '';
+    wordStart = Date.now();
     window.clearTimeout(readTimer);
     window.clearTimeout(micTimer);
     window.clearTimeout(speakTimer);
@@ -731,7 +850,7 @@
       return !!s && s.d <= t;
     }).sort(function (a, b) {
       return (srs[a.word].d - srs[b.word].d) || (srs[a.word].b - srs[b.word].b);
-    }).slice(0, 20);
+    }).slice(0, Math.min(40, Math.max(5, cfgGet('reviewCap') || 20)));
 
     var fresh = BANK.filter(isFresh).sort(function (a, b) {
       return (rankOf(a) - rankOf(b)) || a.word.localeCompare(b.word);
@@ -781,6 +900,25 @@
     renderListenChoice();
   }
 
+  function startCorrectionPack(tag) {
+    var pool = BANK.filter(function (w) {
+      return w.word !== WORD.word && wordTags(w.word).indexOf(tag) >= 0 &&
+        (!srs[w.word] || (srs[w.word].b || 0) < 3);
+    });
+    if (!pool.length) {
+      pool = BANK.filter(function (w) { return !srs[w.word] || (srs[w.word].l || 0) > 0; });
+    }
+    pool = shuffle(pool.slice()).slice(0, 3);
+    if (!pool.length) { toast('暂时没有可练的同规则词'); return; }
+    queue = pool;
+    idx = 0;
+    WORD = queue[0];
+    setChrome('learn');
+    loadWord();
+    renderTeach();
+    toast('纠错包：' + tag + ' × ' + pool.length);
+  }
+
   function goSettings() {
     setChrome('settings');
     renderSettings();
@@ -828,10 +966,12 @@
           statBlock(Object.keys(srs).length, '已学') +
           statBlock(prog.streak || 0, '连续天数') +
         '</div>' +
+        '<button class="home-link" id="reportLink">本周报告 · 错因档案 ›</button>' +
       '</section>',
       '设置里可以调选项数量和发音'
     );
     $('#startBtn').onclick = startLesson;
+    $('#reportLink').onclick = goReport;
     keys = { enter: startLesson };
   }
 
@@ -865,6 +1005,7 @@
           switchRow('听音复习', '到期的词先听音选义，再听写', 'listenReview') +
           '<button type="button" class="set-link" id="listenDemo">试一组听音复习（用已学过的词）</button>' +
           switchRow('跟读关', '麦克风不可用时会自动降级', 'read') +
+          '<button type="button" class="set-link" id="reportBtn">本周报告与 AI 点评</button>' +
         '</div>' +
         '<div class="set-group"><h2>发音</h2>' +
           switchRow('自动播报', '进入每一关时自动读一遍', 'auto') +
@@ -918,11 +1059,172 @@
     $('#clearBtn').onclick = function () {
       prog = { last: null, doneDate: null, done: 0, streak: 0, goalDate: null, goal: 0 };
       srs = {};
+      EV = [];
       writeJSON('dw.progress', prog);
       writeJSON('dw.srs', srs);
+      writeJSON('dw.events', EV);
+      writeJSON('dw.coach', null);
       toast('已清空本机进度');
     };
     $('#listenDemo').onclick = startListenDemo;
+    $('#reportBtn').onclick = goReport;
+  }
+
+  /* ----------------------------- 周报 ----------------------------- */
+  function goReport() {
+    setChrome('report');
+    renderReport();
+  }
+
+  function fmtSec(ms) {
+    if (!ms) return '—';
+    return (ms / 1000).toFixed(1) + 's';
+  }
+
+  function weakWords(srsMap) {
+    return Object.keys(srsMap).filter(function (w) { return (srsMap[w].l || 0) > 0; })
+      .sort(function (a, b) { return (srsMap[b].l || 0) - (srsMap[a].l || 0); })
+      .slice(0, 5);
+  }
+
+  function renderReport() {
+    var s = weeklyStats(7);
+    var has = s.words >= 5;
+    var cached = readJSON('dw.coach', null);
+    var errLine = s.errTop.length
+      ? '最常错：' + s.errTop.map(function (x) { return x.name + ' ×' + x.n; }).join(' · ')
+      : '还没有足够的拼写错误样本';
+    var prof = errorProfile(30);
+    var profHTML = '<div class="err-profile">' +
+      '<div class="err-head">错因档案 · 最近 30 天</div>' +
+      (prof.length ? prof.map(function (p) {
+        return '<div class="err-row">' +
+          '<div class="err-main"><b>' + esc(p.tag) + '</b><span>' + p.n + ' 次 · ' + p.wordN + ' 词</span></div>' +
+          '<p class="err-words">' + p.words.map(esc).join(' · ') + '</p>' +
+          '<button class="err-practice" data-tag="' + esc(p.tag) + '">练同规则词</button>' +
+        '</div>';
+      }).join('') : '<p class="err-empty">错因样本还不够。多拼几个词，这里会按双写、不发音、元音组合等规则归类。</p>') +
+    '</div>';
+    paint(
+      '<section class="card report">' +
+        '<p class="rep-kicker">最近 7 天</p>' +
+        '<h1 class="rep-title">学习报告</h1>' +
+        '<p class="rep-lead">只统计这台设备上的作答。录音不离开浏览器。</p>' +
+        '<div class="rep-grid">' +
+          '<div class="rep-cell"><b>' + s.words + '</b><span>学过的词</span></div>' +
+          '<div class="rep-cell"><b>' + (s.words ? s.firstTry + '%' : '—') + '</b><span>首答正确</span></div>' +
+          '<div class="rep-cell"><b>' + (s.words ? s.spRate + '%' : '—') + '</b><span>拼写正确</span></div>' +
+          '<div class="rep-cell"><b>' + (s.rdRate == null ? '—' : s.rdRate + '%') + '</b><span>跟读通过</span></div>' +
+        '</div>' +
+        '<p class="rep-line">平均每题 ' + fmtSec(s.avgMs) + ' · 到期复习 ' + s.dueNow + ' 个 · 连续 ' + s.streak + ' 天 · 今天 ' + s.todayWords + ' 个</p>' +
+        '<p class="rep-err">' + errLine + '</p>' +
+        profHTML +
+        '<div class="coach" id="coachBox">' +
+          (has
+            ? '<button class="btn btn-primary" id="genCoach">生成 AI 点评</button>' +
+              '<p class="coach-status" id="coachStatus">' + ((/\.github\.io$/i.test(location.hostname) && !(window.DW_COACH_API || '').trim())
+                ? '未配置点评后端地址，生成的是本机规则版；在 data/coach.js 填入 Pages 地址即可启用 AI。'
+                : '只把汇总数字和最多 5 个薄弱词发给 DeepSeek；不发送录音。') + '</p>'
+            : '<p class="coach-status">至少学 5 个词才能生成报告。现在 ' + s.words + ' 个。</p>') +
+        '</div>' +
+      '</section>',
+      'AI 只读汇总，不发录音'
+    );
+
+    var practice = document.querySelectorAll('.err-practice');
+    for (var i = 0; i < practice.length; i++) {
+      practice[i].onclick = function () { startCorrectionPack(this.getAttribute('data-tag')); };
+    }
+
+    if (!has) return;
+
+    if (cached && cached.date === dayStr(0) && cached.report) showCoach(cached.report, true);
+    $('#genCoach').onclick = function () { genCoach($('#genCoach')); };
+    if (!cached || cached.date !== dayStr(0)) {
+      window.setTimeout(function () { genCoach(null); }, 350);
+    }
+  }
+
+  function showCoach(rep, cached) {
+    var box = $('#coachBox');
+    if (!box || !rep) return;
+    var plan = rep.plan || {};
+    var d = parseInt(plan.newPerDay, 10) || cfgGet('daily');
+    var c = parseInt(plan.reviewCap, 10) || cfgGet('reviewCap');
+    var focus = (plan.focus || []).filter(Boolean).slice(0, 5);
+    box.innerHTML =
+      (rep.summary ? '<p class="coach-sum">' + esc(rep.summary) + '</p>' : '') +
+      (rep.diagnosis ? '<p class="coach-diag">' + esc(rep.diagnosis) + '</p>' : '') +
+      '<div class="coach-plan">' +
+        '<b>建议计划</b><br>每天 ' + d + ' 个新词，复习上限 ' + c + ' 个。' +
+        (focus.length ? '<br>重点词：' + focus.map(esc).join(' · ') : '') +
+        (plan.note ? '<br>' + esc(plan.note) : '') +
+        '<br><button class="btn btn-primary btn-sm" id="applyPlan">接受这个计划</button>' +
+      '</div>' +
+      '<p class="coach-status">' + (cached ? '来自今天的缓存（规则版或之前的点评）。' : '由 DeepSeek 生成，仅供参照。') + '</p>';
+
+    $('#applyPlan').onclick = function () {
+      var nd = Math.min(20, Math.max(5, d));
+      var nc = Math.min(40, Math.max(5, c));
+      cfgSet('daily', nd);
+      cfgSet('reviewCap', nc);
+      this.textContent = '已接受：每天 ' + nd + ' 个';
+      toast('计划已保存：每天 ' + nd + ' 个新词');
+    };
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function localCoach(s) {
+    var weakest = '';
+    if (s.spRate < 75 && s.spRate <= s.recRate - 8) weakest = '拼写正确率 ' + s.spRate + '%，比认词（' + s.recRate + '%）明显低，问题在拼写不在词义。';
+    else if (s.rdN >= 3 && s.rdRate != null && s.rdRate < 70) weakest = '跟读通过率只有 ' + s.rdRate + '%，先把「读」当成可选项，别让它拖住整组。';
+    else if (s.firstTry < 60) weakest = '首答正确率 ' + s.firstTry + '%，很多词是第二次才对，说明只是眼熟。';
+    else weakest = '各项比较均衡，可以保持节奏，把新词提到 ' + Math.min(15, s.daily + 2) + ' 个试试。';
+
+    var err = s.errTop.length ? '错得最多的是' + s.errTop[0].name + '。' : '';
+    var newPerDay = s.firstTry < 60 ? Math.max(5, s.daily - 2) : (s.firstTry >= 85 ? Math.min(15, s.daily + 2) : s.daily);
+    return {
+      summary: '最近 ' + s.days + ' 天学了 ' + s.words + ' 个词，首答正确 ' + s.firstTry + '%，拼写正确 ' + s.spRate + '%。',
+      diagnosis: weakest + err,
+      plan: { newPerDay: newPerDay, reviewCap: s.reviewCap, focus: [], note: '规则版建议，没有调用 AI。' }
+    };
+  }
+
+  function genCoach(btn) {
+    var s = weeklyStats(7);
+    if (s.words < 5) { toast('样本太少，先学几个词'); return; }
+    var api = (window.DW_COACH_API || '').trim() || '/api/coach';
+    if (/\.github\.io$/i.test(location.hostname) && api === '/api/coach') {
+      showCoach(localCoach(s), true);
+      toast('未配置点评后端，已用规则版');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    var st = $('#coachStatus');
+    if (st) st.textContent = '正在生成…';
+    fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ v: 1, stats: s, learner: { daily: s.daily, reviewCap: s.reviewCap, total: BANK.length } })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok || !j.ok) throw new Error((j && j.error) || ('HTTP ' + r.status));
+        return j;
+      });
+    }).then(function (j) {
+      var rep = j.report || {};
+      writeJSON('dw.coach', { date: dayStr(0), report: rep });
+      showCoach(rep, false);
+    }).catch(function () {
+      var rep = localCoach(s);
+      writeJSON('dw.coach', { date: dayStr(0), report: rep });
+      showCoach(rep, true);
+    });
   }
 
   var toastEl = null, toastTimer = null;
@@ -951,6 +1253,7 @@
     var b = document.createElement('button');
     b.className = 'btn btn-primary';
     b.style.marginTop = '14px';
+    b.style.width = '100%';
     b.textContent = label;
     b.onclick = fn;
     after.appendChild(b);
@@ -1089,9 +1392,106 @@
       seen[zhOf(w)] = 1;
       return true;
     }).slice(0, n);
-    var out = pool.map(function (w) { return { t: zhOf(w), ok: false }; });
-    out.push({ t: zh0, ok: true });
+    var out = pool.map(function (w) { return { t: zhOf(w), ok: false, w: w.word }; });
+    out.push({ t: zh0, ok: true, w: WORD.word });
     return shuffle(out);
+  }
+
+  /* 错因编辑脚本：把 target 变成 input 的操作序列（del=漏写，ins=多写，sub=替换） */
+  function editOps(a, b) {
+    var m = a.length, n = b.length, i, j;
+    var dp = [];
+    for (i = 0; i <= m; i++) { dp[i] = []; dp[i][0] = i; }
+    for (j = 0; j <= n; j++) dp[0][j] = j;
+    for (i = 1; i <= m; i++) {
+      for (j = 1; j <= n; j++) {
+        dp[i][j] = a.charAt(i - 1) === b.charAt(j - 1)
+          ? dp[i - 1][j - 1]
+          : Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]) + 1;
+      }
+    }
+    var ops = [];
+    i = m; j = n;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && a.charAt(i - 1) === b.charAt(j - 1)) { i--; j--; continue; }
+      if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
+        ops.push({ op: 'sub', a: a.charAt(i - 1), b: b.charAt(j - 1) }); i--; j--;
+      } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+        ops.push({ op: 'del', a: a.charAt(i - 1) }); i--;
+      } else {
+        ops.push({ op: 'ins', b: b.charAt(j - 1) }); j--;
+      }
+    }
+    return ops.reverse();
+  }
+
+  var SILENT_RE = /gh|kn|wr|mb$|bt|alk|sten|doubt|listen|castle|climb|comb|lamb|thumb|island|honest|hour/i;
+  var DIGRAPH_RE = /ie|ei|ea|ee|ou|ow|ai|ay|oa|oo|au|aw|igh/;
+  var SUFFIX_RE = /(tion|sion|ment|ness|ful|less|ly|ing|ed)$/;
+
+  function spellTags(input, target) {
+    var tags = [];
+    var ops = editOps(target, input);
+    var silent = SILENT_RE.test(target);
+    var digraph = DIGRAPH_RE.test(target);
+    ops.forEach(function (o) {
+      if (o.op === 'del') {
+        if (silent && 'hkwbtlg'.indexOf(o.a) >= 0) tags.push('不发音字母');
+        else if (digraph && /[aeiou]/.test(o.a)) tags.push('元音组合');
+        else tags.push('漏字母');
+      } else if (o.op === 'ins') {
+        tags.push(target.indexOf(o.b + o.b) >= 0 ? '双写辅音' : '多字母');
+      } else if (o.op === 'sub') {
+        if (/[aeiou]/.test(o.a) && /[aeiou]/.test(o.b)) tags.push('元音组合');
+        else if (/[szkc]/.test(o.a) && /[szkc]/.test(o.b)) tags.push('同音替换');
+        else tags.push('字母替换');
+      }
+    });
+    if (SUFFIX_RE.test(target)) {
+      var suf = target.match(SUFFIX_RE)[0];
+      if (input.slice(-suf.length) !== suf) tags.push('词尾/后缀');
+    }
+    var seen = {}, out = [];
+    tags.forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } });
+    return out.slice(0, 2);
+  }
+
+  function wordTags(w) {
+    var tags = [];
+    if (/([bcdfglmnprst])\1/.test(w)) tags.push('双写辅音');
+    if (SILENT_RE.test(w)) tags.push('不发音字母');
+    if (/(tion|sion)$/.test(w)) tags.push('词尾/后缀');
+    if (DIGRAPH_RE.test(w)) tags.push('元音组合');
+    return tags;
+  }
+
+  function pickTag(word, zh) {
+    if (state.listen) return '听音混淆';
+    if (!word) return '不认识';
+    var A = zhChars(zhOf(WORD)), B = zhChars(zh || ''), ov = 0, k;
+    for (k in B) if (A[k]) ov += 1;
+    if (ov >= 2) return '义近混淆';
+    var same = 0, lim = Math.min(word.length, WORD.word.length);
+    while (same < lim && word.charAt(same) === WORD.word.charAt(same)) same += 1;
+    if (levenshtein(word, WORD.word) <= 2 || same >= 4) return '形近混淆';
+    return '不认识';
+  }
+
+  function errorProfile(days) {
+    var from = Date.now() - days * 86400000;
+    var map = {};
+    EV.forEach(function (e) {
+      if (!e || e.t < from) return;
+      (e.tags || []).forEach(function (t) {
+        if (!map[t]) map[t] = { n: 0, words: {} };
+        map[t].n += 1;
+        if (e.w) map[t].words[e.w] = (map[t].words[e.w] || 0) + 1;
+      });
+    });
+    return Object.keys(map).map(function (t) {
+      var words = Object.keys(map[t].words).sort(function (a, b) { return map[t].words[b] - map[t].words[a]; });
+      return { tag: t, n: map[t].n, words: words.slice(0, 4), wordN: words.length };
+    }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
   }
 
   function zhChars(s) {
@@ -1118,7 +1518,7 @@
         '</div>' +
         '<div class="options' + (n === 2 ? ' n2' : '') + '" id="options">' +
           opts.map(function (o, i) {
-            return '<button class="opt" data-ok="' + o.ok + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
+            return '<button class="opt" data-ok="' + o.ok + '" data-zh="' + esc(o.t) + '" data-w="' + esc(o.w) + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
           }).join('') +
         '</div>' +
         '<div class="feedback" id="fb" aria-live="polite"></div>' +
@@ -1150,7 +1550,13 @@
       state.rec = false;
       btn.classList.add('wrong');
       buttons.forEach(function (b) { if (b.getAttribute('data-ok') === 'true') b.classList.add('correct'); });
-      setFeedback('正确答案：' + zhOf(WORD), 'bad');
+      state.pickZh = btn.getAttribute('data-zh') || '';
+      state.pickWord = btn.getAttribute('data-w') || '';
+      state.pickTag = pickTag(state.pickWord, state.pickZh);
+      var shownZh = state.pickZh.length > 14 ? state.pickZh.slice(0, 14) + '…' : state.pickZh;
+      setFeedback('答错了。你选的是「' + shownZh + '」' +
+        (state.pickWord ? '（' + state.pickWord + '）' : '') +
+        '；正确答案：' + zhOf(WORD) + '。', 'bad');
       showContinue('继续', goSpell);
     }
   }
@@ -1183,7 +1589,7 @@
         '</div>' +
         '<div class="options' + (n === 2 ? ' n2' : '') + '" id="options">' +
           opts.map(function (o, i) {
-            return '<button class="opt" data-ok="' + o.ok + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
+            return '<button class="opt" data-ok="' + o.ok + '" data-zh="' + esc(o.t) + '" data-w="' + esc(o.w) + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
           }).join('') +
         '</div>' +
         '<div class="feedback" id="fb" aria-live="polite"></div>' +
@@ -1302,6 +1708,10 @@
 
     state.tries += 1;
     if (state.tries === 1) {
+      if (!state.errSample) {
+        state.errSample = value.slice(0, 24);
+        state.errTags = spellTags(value, spellTarget());
+      }
       flash(input);
       setFeedback(spellFeedback(value), 'bad');
       renderSlots(value, false);
@@ -1762,6 +2172,7 @@
   function handleHeard(alts) {
     state.listening = false;
     stopRec();
+    state.heard = (alts[0] || '').slice(0, 40);
     var score = matchScore(alts);
     var hit = alts.some(matchWord);
 
@@ -1828,6 +2239,10 @@
       if (!solid && queue.length < 12) queue.push(WORD);
     }
     var when = nextReviewText();
+    var tags = [];
+    (state.errTags || []).concat(state.pickTag || []).forEach(function (t) {
+      if (t && tags.indexOf(t) < 0) tags.push(t);
+    });
     var pfx = state.listen ? '听、写' : '认、写';
     var sub = solid
       ? (readOff
@@ -1849,6 +2264,7 @@
           tallyRow('写 · 拼写单词', state.sp) +
           tallyRow('读 · 跟读发音', readOff ? 'off' : state.rd) +
         '</div>' +
+        (tags.length ? '<p class="result-err">这次错因：' + tags.map(esc).join(' · ') + '</p>' : '') +
         '<p class="next-review">第 ' + (idx + 1) + ' / ' + queue.length + ' 个词 · ' + when + '</p>' +
         '<div class="actions"><button class="btn btn-primary" id="nextBtn">' + (idx + 1 >= queue.length ? '完成今日' : '下一个词') + '</button></div>' +
       '</section>',
