@@ -403,6 +403,12 @@
   .set-danger{width:100%;height:44px;border-radius:12px;border:1px solid var(--red);background:transparent;color:var(--red);font:600 13px var(--sans);cursor:pointer;transition:background .2s}
   .set-danger:hover{background:var(--red-soft)}
   .set-note{font-size:11px;color:var(--sub);line-height:1.7;margin:14px 0 0;opacity:.85}
+  .set-link{
+    display:block;width:100%;margin:6px 0 2px;padding:10px 12px;
+    border:1px dashed var(--line);border-radius:11px;background:transparent;
+    color:var(--amber);font:600 12.5px var(--sans);cursor:pointer;text-align:center;
+  }
+  .set-link:hover{border-color:var(--amber);background:var(--amber-soft)}
 
   /* ---------------- toast ---------------- */
   .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--ink);color:var(--card);font-size:12.5px;letter-spacing:.02em;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s;z-index:50;pointer-events:none}
@@ -716,7 +722,7 @@
 
   function isReviewMode() {
     var s = srs[WORD.word];
-    return !!(cfgGet('listenReview') && s && s.b >= 2);
+    return !!(cfgGet('listenReview') && s && s.b >= 1);
   }
 
   function beginWord() {
@@ -739,6 +745,20 @@
     idx += 1;
     WORD = queue[idx];
     beginWord();
+  }
+
+  function startListenDemo() {
+    var seen = Object.keys(srs).filter(function (w) { return srs[w].b >= 1; });
+    if (!seen.length) { toast('先学几个词，再回来试听音复习。'); return; }
+    var byWord = {};
+    BANK.forEach(function (w) { byWord[w.word] = w; });
+    queue = seen.map(function (w) { return byWord[w]; }).filter(Boolean).slice(0, 5);
+    if (!queue.length) { toast('还没有可复习的词。'); return; }
+    idx = 0;
+    WORD = queue[0];
+    setChrome('learn');
+    loadWord();
+    renderListenChoice();
   }
 
   function goSettings() {
@@ -823,6 +843,7 @@
           segRow('每关选项', '认词时给几个中文选项', 'options', [['2', '2 选 1'], ['3', '3 选 1'], ['4', '4 选 1']]) +
           segRow('每日新词', '词库 ' + BANK.length + ' 个，每天过几个', 'daily', [['5', '5 个'], ['10', '10 个'], ['20', '20 个']]) +
           switchRow('听音复习', '到期的词先听音选义，再听写', 'listenReview') +
+          '<button type="button" class="set-link" id="listenDemo">试一组听音复习（用已学过的词）</button>' +
           switchRow('跟读关', '麦克风不可用时会自动降级', 'read') +
         '</div>' +
         '<div class="set-group"><h2>发音</h2>' +
@@ -881,6 +902,7 @@
       writeJSON('dw.srs', srs);
       toast('已清空本机进度');
     };
+    $('#listenDemo').onclick = startListenDemo;
   }
 
   var toastEl = null, toastTimer = null;
