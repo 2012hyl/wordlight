@@ -31,3 +31,4 @@ gen_words.py      浠庢簮鏁版嵁鐢熸垚 data/words.js 鐨勬竻娲楄剼�
 ## 閮ㄧ讲
 
 绾潤鎬佺珯鐐癸細鎶?`index.html`銆乣data/words.js`銆乣data/pron.js` 涓婁紶鍒颁换鎰?HTTPS 闈欐€佹墭绠★紙GitHub Pages / Gitee Pages / Netlify / Nginx锛夊嵆鍙紝`鍚姩.cmd` 鍙敤浜庢湰鍦般€?
+

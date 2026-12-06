@@ -641,8 +641,9 @@
   /* 进入某一关时自动读一遍；延迟 + 关卡校验，避免快速翻页时读到上一关 */
   function autoSpeak(stage, delay) {
     if (!cfgGet('auto')) return;
-    window.setTimeout(function () {
-      if (state.stage === stage) say(WORD.word, 0.88);
+    window.clearTimeout(speakTimer);
+    speakTimer = window.setTimeout(function () {
+      if (state.stage === stage && !state.listening) say(WORD.word, 0.88);
     }, delay || 320);
   }
   function pickVoice(lang) {
@@ -672,9 +673,12 @@
 
   /* ----------------------------- 视图骨架 ----------------------------- */
   function paint(html, hint) {
+    window.clearTimeout(speakTimer);
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
+    abortRecognizer();
+    stopRec();
     main.innerHTML = '<div class="view">' + html + '</div>';
     hintEl.textContent = hint || '';
     locked = false;
@@ -711,6 +715,13 @@
     state.rec = null; state.sp = null; state.rd = null;
     state.tries = 0; state.attempts = 0; state.listen = false;
     state.recorded = false; state.listening = false;
+    state.recBusy = false;
+    state.netRetry = false;
+    window.clearTimeout(readTimer);
+    window.clearTimeout(micTimer);
+    window.clearTimeout(speakTimer);
+    abortRecognizer();
+    stopRec();
   }
 
   function buildQueue() {
@@ -1151,8 +1162,9 @@
 
   /* ----------------------------- 1b 听音选义 / 听写（复习） ----------------------------- */
   function speakWord(delay, stage) {
-    window.setTimeout(function () {
-      if (state.stage === stage) say(WORD.word, 0.95);
+    window.clearTimeout(speakTimer);
+    speakTimer = window.setTimeout(function () {
+      if (state.stage === stage && !state.listening) say(WORD.word, 0.95);
     }, delay || 0);
   }
 
@@ -1371,6 +1383,7 @@
 
   var recStream = null, mediaRec = null, recChunks = [], lastAudioUrl = null, recOnlyOn = false;
   var micWarm = false, readTimer = null, recDone = false;
+  var recEpoch = 0, recGen = 0, speakTimer = 0, micTimer = 0;
 
   function canRecord() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -1378,30 +1391,39 @@
 
   function startRec() {
     if (!canRecord() || mediaRec) return;
+    var ep = recEpoch;
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      if (ep !== recEpoch) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        return;
+      }
       try {
         recStream = stream; recChunks = [];
-        mediaRec = new MediaRecorder(stream);
-        mediaRec.ondataavailable = function (e) {
+        var mr = new MediaRecorder(stream);
+        mediaRec = mr;
+        mr.ondataavailable = function (e) {
           if (e.data && e.data.size) recChunks.push(e.data);
         };
-        mediaRec.onstop = function () {
+        mr.onstop = function () {
+          if (mediaRec === mr) mediaRec = null;
           try {
-            var blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+            var blob = new Blob(recChunks, { type: mr.mimeType || 'audio/webm' });
             if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
             lastAudioUrl = URL.createObjectURL(blob);
             showPlayback();
           } catch (e) {}
           try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-          mediaRec = null;
+          if (recStream === stream) recStream = null;
         };
-        mediaRec.start();
+        mr.start();
       } catch (e) {}
     }).catch(function () {});
   }
 
   function stopRec() {
+    recEpoch += 1;
     try { if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop(); } catch (e) {}
+    try { if (recStream) { recStream.getTracks().forEach(function (t) { t.stop(); }); recStream = null; } } catch (e) {}
   }
 
   function showPlayback() {
@@ -1433,6 +1455,7 @@
     state.stage = 3;
     state.attempts = 0;
     state.rd = null;
+    state.netRetry = false;
     recOnlyOn = false;
     paint(
       '<section class="card quiz read" style="--topic:' + WORD.topicColor + '">' +
@@ -1526,9 +1549,16 @@
       return;
     }
     state.recBusy = true;
+    window.clearTimeout(speakTimer);
+    window.clearTimeout(micTimer);
     try { window.speechSynthesis.cancel(); } catch (e) {}
     setReadHint('正在打开麦克风…');
-    var micTimer = window.setTimeout(function () {
+    if (micWarm) {
+      state.recBusy = false;
+      startRecognition(SR);
+      return;
+    }
+    micTimer = window.setTimeout(function () {
       if (!state.recBusy) return;
       state.recBusy = false;
       readFail('等不到麦克风响应。可以录音跟读，或直接继续。');
@@ -1544,7 +1574,25 @@
     });
   }
 
+  function abortRecognizer() {
+    recGen += 1;
+    window.clearTimeout(readTimer);
+    state.listening = false;
+    try {
+      if (recognizer) {
+        recognizer.onstart = null;
+        recognizer.onresult = null;
+        recognizer.onerror = null;
+        recognizer.onend = null;
+        recognizer.abort();
+      }
+    } catch (e) {}
+    recognizer = null;
+    recDone = true;
+  }
+
   function startRecognition(SR) {
+    var g = ++recGen;
     recDone = false;
     try {
       recognizer = new SR();
@@ -1554,18 +1602,21 @@
       recognizer.continuous = false;
 
       recognizer.onstart = function () {
+        if (g !== recGen) return;
         state.listening = true;
         setMicState('listening');
         setReadHint('请朗读，读完停一下');
         setFeedback('', '');
         window.clearTimeout(readTimer);
         readTimer = window.setTimeout(function () {
+          if (g !== recGen) return;
           if (state.listening && state.stage === 3 && state.rd !== true) {
             try { recognizer.stop(); } catch (e) {}
           }
         }, 9000);
       };
       recognizer.onresult = function (ev) {
+        if (g !== recGen) return;
         var alts = [], fin = false, r, i;
         for (r = 0; r < ev.results.length; r++) {
           var res = ev.results[r];
@@ -1583,19 +1634,26 @@
         handleHeard(alts);
       };
       recognizer.onerror = function (ev) {
+        if (g !== recGen) return;
         recDone = true;
         window.clearTimeout(readTimer);
         state.listening = false;
-        stopRec();
-        if (state.rd === true) return;
         setMicState('idle');
         var err = ev.error || 'unknown';
-        if (err === 'not-allowed' || err === 'service-not-allowed') {
+        if (err === 'network') {
+          if (!state.netRetry) {
+            state.netRetry = true;
+            setReadHint('识别服务连不上，正在重试一次…');
+            window.setTimeout(function () {
+              if (state.stage === 3 && state.rd !== true && !state.listening) toggleListen();
+            }, 700);
+            return;
+          }
+          readFail('识别服务连不上（国内网络常见）。改用录音跟读，或直接继续。');
+        } else if (err === 'not-allowed' || err === 'service-not-allowed') {
           readFail(location.protocol === 'file:'
             ? '本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」用 localhost 打开，或直接继续。'
             : '麦克风被拒绝。点地址栏的麦克风图标允许后重试，或直接继续。');
-        } else if (err === 'network') {
-          readFail('识别服务连不上（国内网络常见）。改用录音跟读，或直接继续。');
         } else if (err === 'language-not-supported') {
           readFail('浏览器不支持这个英语口音。设置里换「美式」再试，或录音跟读。');
         } else if (err === 'audio-capture') {
@@ -1611,6 +1669,7 @@
         }
       };
       recognizer.onend = function () {
+        if (g !== recGen) return;
         window.clearTimeout(readTimer);
         state.listening = false;
         stopRec();
@@ -1623,8 +1682,15 @@
         }
       };
 
-      recognizer.start();
-      startRec();
+      stopRec();
+      window.setTimeout(function () {
+        if (g !== recGen) return;
+        try {
+          recognizer.start();
+        } catch (e) {
+          readFail('语音识别启动失败。');
+        }
+      }, 220);
     } catch (e) {
       readFail('语音识别启动失败。');
     }
