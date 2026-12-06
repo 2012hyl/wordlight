@@ -242,6 +242,15 @@
   .feedback.bad{color:var(--red)}
 
   .after{padding-top:2px}
+  .after-row{display:flex;gap:10px;margin-top:14px}
+  .after-row .btn-primary{flex:1}
+  .after-row .btn-ghost{flex:0 0 auto;min-width:104px}
+  .retry{margin:14px 0 0;text-align:center}
+  .retry button{
+    border:0;background:none;color:var(--sub);font:500 12px var(--sans);
+    cursor:pointer;text-decoration:underline;text-underline-offset:3px;
+  }
+  .retry button:hover{color:var(--ink)}
 
   /* ---------------- spell ---------------- */
   .zh-big{font-size:26px;font-weight:600;margin:28px 0 0;letter-spacing:.01em}
@@ -1361,6 +1370,7 @@
   }
 
   var recStream = null, mediaRec = null, recChunks = [], lastAudioUrl = null, recOnlyOn = false;
+  var micWarm = false, readTimer = null, recDone = false;
 
   function canRecord() {
     return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -1452,6 +1462,13 @@
     if (location.protocol === 'file:') setReadHint('本机文件可能禁麦 · 双击「启动.cmd」用 localhost 打开');
 
     window.setTimeout(function () {
+      var code = WORD.word.replace(/[^a-zA-Z]/g, '');
+      if (code.length <= 2 && canRecord() && location.protocol !== 'file:') {
+        setReadHint('这个词太短，识别容易误判。点麦克风录音，回听自己的发音。');
+        var mic0 = $('#micBtn');
+        if (mic0) mic0.onclick = recordOnly;
+        return;
+      }
       if (getSR()) return;
       if (canRecord()) {
         setReadHint('识别不可用，可以点麦克风录音，回听自己的发音。');
@@ -1486,64 +1503,182 @@
     if (el) el.textContent = text;
   }
 
+  function warmMic() {
+    if (micWarm) return Promise.resolve();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return Promise.reject(new Error('no-media'));
+    }
+    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
+      micWarm = true;
+      try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    });
+  }
+
   function toggleListen() {
-    if (state.stage !== 3 || state.rd === true) return;
+    if (state.stage !== 3 || state.rd === true || state.recBusy) return;
     if (state.listening) {
       try { if (recognizer) recognizer.stop(); } catch (e) {}
       return;
     }
     var SR = getSR();
-    if (!SR) { showUnsupported(); return; }
+    if (!SR) {
+      readFail('这个浏览器没有语音识别。可以录音跟读，或直接继续。');
+      return;
+    }
+    state.recBusy = true;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    setReadHint('正在打开麦克风…');
+    var micTimer = window.setTimeout(function () {
+      if (!state.recBusy) return;
+      state.recBusy = false;
+      readFail('等不到麦克风响应。可以录音跟读，或直接继续。');
+    }, 6000);
+    warmMic().then(function () {
+      window.clearTimeout(micTimer);
+      state.recBusy = false;
+      startRecognition(SR);
+    }, function () {
+      window.clearTimeout(micTimer);
+      state.recBusy = false;
+      readFail('麦克风打不开（可能被拒绝）。改成录音跟读试试，或直接继续。');
+    });
+  }
 
+  function startRecognition(SR) {
+    recDone = false;
     try {
       recognizer = new SR();
       recognizer.lang = accent === 'uk' ? 'en-GB' : 'en-US';
-      recognizer.interimResults = false;
-      recognizer.maxAlternatives = 3;
+      recognizer.interimResults = true;
+      recognizer.maxAlternatives = 5;
       recognizer.continuous = false;
 
       recognizer.onstart = function () {
         state.listening = true;
         setMicState('listening');
-        setReadHint('请朗读…');
+        setReadHint('请朗读，读完停一下');
         setFeedback('', '');
+        window.clearTimeout(readTimer);
+        readTimer = window.setTimeout(function () {
+          if (state.listening && state.stage === 3 && state.rd !== true) {
+            try { recognizer.stop(); } catch (e) {}
+          }
+        }, 9000);
       };
       recognizer.onresult = function (ev) {
-        var alts = [];
-        var res = ev.results[0];
-        for (var i = 0; i < res.length; i++) alts.push(res[i].transcript);
+        var alts = [], fin = false, r, i;
+        for (r = 0; r < ev.results.length; r++) {
+          var res = ev.results[r];
+          if (res.isFinal) fin = true;
+          for (i = 0; i < res.length; i++) alts.push(res[i].transcript);
+        }
+        if (!alts.length) return;
+        if (!fin) {
+          setReadHint('听到：' + alts[0].trim() + ' …');
+          return;
+        }
+        recDone = true;
+        window.clearTimeout(readTimer);
+        try { if (recognizer) recognizer.stop(); } catch (e) {}
         handleHeard(alts);
       };
       recognizer.onerror = function (ev) {
+        recDone = true;
+        window.clearTimeout(readTimer);
         state.listening = false;
         stopRec();
         if (state.rd === true) return;
         setMicState('idle');
         var err = ev.error || 'unknown';
         if (err === 'not-allowed' || err === 'service-not-allowed') {
-          showUnsupported(location.protocol === 'file:'
-            ? '本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」，从 localhost 打开就能跟读。'
-            : '麦克风被拒绝，或当前页面不允许使用语音识别。');
+          readFail(location.protocol === 'file:'
+            ? '本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」用 localhost 打开，或直接继续。'
+            : '麦克风被拒绝。点地址栏的麦克风图标允许后重试，或直接继续。');
         } else if (err === 'network') {
-          showUnsupported('语音识别需要联网，当前网络不可用。');
+          readFail('识别服务连不上（国内网络常见）。改用录音跟读，或直接继续。');
+        } else if (err === 'language-not-supported') {
+          readFail('浏览器不支持这个英语口音。设置里换「美式」再试，或录音跟读。');
+        } else if (err === 'audio-capture') {
+          readFail('没找到麦克风。检查设备，或直接继续。');
         } else if (err === 'no-speech') {
-          setReadHint('没听到声音，再试一次。');
+          state.attempts += 1;
+          setReadHint('没听到声音。靠近一点、读大声些，再点麦。');
+          if (state.attempts >= 2) readFail('连着没听到声音。可以录音跟读，或直接继续。');
+        } else if (err === 'aborted') {
+          setReadHint('识别被打断了，再点一次麦克风。');
         } else {
-          setReadHint('没听清（' + err + '），再试一次。');
+          readFail('识别出错了（' + err + '）。可以录音跟读，或直接继续。');
         }
       };
       recognizer.onend = function () {
+        window.clearTimeout(readTimer);
         state.listening = false;
         stopRec();
         if (state.rd === true) return;
         setMicState('idle');
+        if (!recDone) {
+          state.attempts += 1;
+          if (state.attempts >= 2) readFail('没识别出单词。可以录音跟读，或直接继续。');
+          else setReadHint('没听到声音，再点一次麦克风。');
+        }
       };
 
       recognizer.start();
       startRec();
     } catch (e) {
-      showUnsupported('语音识别启动失败。');
+      readFail('语音识别启动失败。');
     }
+  }
+
+  function readFail(msg) {
+    window.clearTimeout(readTimer);
+    state.listening = false;
+    stopRec();
+    setMicState('hidden');
+    setReadHint(msg);
+    setFeedback('', '');
+    var after = $('#after');
+    if (!after) return;
+    after.innerHTML =
+      '<div class="after-row">' +
+        (canRecord() ? '<button class="btn btn-ghost" id="recAlt">录音跟读</button>' : '') +
+        '<button class="btn btn-primary" id="skipRead">继续（不记录朗读）</button>' +
+      '</div>' +
+      (getSR() ? '<p class="retry"><button type="button" id="retryRead">再试一次识别</button></p>' : '');
+    if (canRecord()) {
+      $('#recAlt').onclick = function () {
+        after.innerHTML = '';
+        setMicState('idle');
+        var mic = $('#micBtn');
+        if (mic) {
+          mic.style.display = '';
+          mic.onclick = recordOnly;
+        }
+        var bars = $('#bars');
+        if (bars) bars.style.display = '';
+        setReadHint('点麦克风开始录音，再点一次停止。');
+      };
+    }
+    if (getSR()) {
+      $('#retryRead').onclick = function () {
+        after.innerHTML = '';
+        state.attempts = 0;
+        setMicState('idle');
+        var mic = $('#micBtn');
+        if (mic) {
+          mic.style.display = '';
+          mic.onclick = toggleListen;
+        }
+        var bars = $('#bars');
+        if (bars) bars.style.display = '';
+        setReadHint('点击麦克风开始');
+      };
+    }
+    $('#skipRead').onclick = function () {
+      state.rd = null;
+      state.stage = 4;
+      renderResult();
+    };
   }
 
   function matchScore(alts) {
@@ -1580,9 +1715,7 @@
 
     if (state.attempts >= 2) {
       state.rd = null;
-      setReadHint('识别到 ' + (heard || '…') + '。');
-      setFeedback('这关先跳过，不影响笔试进度。', 'bad');
-      showContinue('继续', function () { state.stage = 4; renderResult(); });
+      readFail('两次都对不上。可以录音跟读，或直接继续。');
     } else {
       var tip = PRON[WORD.word] ? ' ' + PRON[WORD.word].short + '。' : '';
       if (score >= 60) {
@@ -1613,7 +1746,7 @@
     var joined = h.replace(/[\s'-]/g, '');
     if (joined === tj) return true;
     var d = levenshtein(joined, tj);
-    if (tj.length > 3 && d <= 1) return true;
+    if (tj.length >= 3 && d <= 1) return true;
     return tj.length >= 8 && d <= 2;
   }
 
