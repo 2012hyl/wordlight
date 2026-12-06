@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>词光 · 中考 — 单卡原型</title>
+<style>
+  :root{
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "SimSun", serif;
+
+    --bg:#F2EEE5;
+    --bg2:#E7E1D4;
+    --glow:#FFFCF5;
+    --card:#FFFDF9;
+    --ink:#1A1D22;
+    --sub:#7C8088;
+    --line:#E7E0D3;
+    --chip:rgba(26,29,34,.035);
+    --amber:#B47A33;
+    --amber-soft:#F6E9D6;
+    --green:#3B7A62;
+    --green-soft:#E5F0EA;
+    --red:#B2514C;
+    --red-soft:#F8E4E2;
+    --topic:#6E9A8B;
+    --shadow: 0 34px 64px -34px rgba(62,45,18,.38), 0 1px 0 rgba(255,255,255,.7) inset;
+  }
+  [data-theme="dark"]{
+    --bg:#101215;
+    --bg2:#0A0C0E;
+    --glow:#1B2026;
+    --card:#181B1F;
+    --ink:#EDE9E1;
+    --sub:#8B9098;
+    --line:#2A2E34;
+    --chip:rgba(255,255,255,.045);
+    --amber:#D9A45F;
+    --amber-soft:#2A2118;
+    --green:#7FB79E;
+    --green-soft:#16241E;
+    --red:#D8857F;
+    --red-soft:#2A1716;
+    --shadow: 0 34px 64px -30px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.04) inset;
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background:
+      radial-gradient(120% 62% at 50% -18%, var(--glow) 0%, rgba(255,255,255,0) 58%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    background-attachment:fixed;
+    min-height:100dvh;
+    display:flex;
+    justify-content:center;
+    -webkit-font-smoothing:antialiased;
+    transition:background .3s,color .3s;
+  }
+
+  .app{
+    width:100%;
+    max-width:460px;
+    padding:14px 16px calc(10px + env(safe-area-inset-bottom));
+    display:flex;
+    flex-direction:column;
+    min-height:100dvh;
+  }
+
+  /* ---------------- top bar ---------------- */
+  .topbar{display:flex;align-items:center;gap:10px;padding:4px 2px}
+  .brand{font-size:15px;font-weight:700;letter-spacing:.06em}
+  .brand-sub{margin-left:5px;font-size:10.5px;font-weight:500;letter-spacing:.14em;color:var(--sub)}
+  .progress{margin-left:auto;display:flex;align-items:center;gap:5px;margin-right:4px}
+  .dot{width:18px;height:3px;border-radius:2px;background:var(--line);transition:background .35s ease,width .35s ease}
+  .dot.now{background:var(--ink)}
+  .dot.done{background:var(--amber)}
+  .icon-btn{
+    width:36px;height:36px;border-radius:50%;
+    border:1px solid var(--line);background:transparent;color:var(--sub);
+    display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:color .2s,border-color .2s,transform .15s;
+  }
+  .icon-btn:hover{color:var(--ink);border-color:var(--sub)}
+  .icon-btn:active{transform:scale(.94)}
+
+  /* ---------------- shell ---------------- */
+  .main{flex:1;display:flex;padding-top:14px;min-height:0}
+  .view{flex:1;display:flex;min-height:0;animation:rise .42s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  .card{
+    flex:1;position:relative;overflow:hidden;
+    display:flex;flex-direction:column;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:28px;
+    padding:24px 22px calc(22px + env(safe-area-inset-bottom));
+    box-shadow:var(--shadow);
+  }
+  .card::before{
+    content:"";position:absolute;inset:0 0 auto 0;height:2px;
+    background:linear-gradient(90deg,transparent,var(--topic) 22%,var(--topic) 78%,transparent);
+    opacity:.5;
+  }
+
+  /* ---------------- teach ---------------- */
+  .card.teach{justify-content:flex-start;text-align:center;padding-top:28px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .card.teach::-webkit-scrollbar{display:none}
+  .teach-inner{margin:auto 0;width:100%;display:flex;flex-direction:column;align-items:stretch}
+  .card-top{position:absolute;top:18px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:10.5px;letter-spacing:.08em;color:var(--sub);
+    background:var(--chip);border:1px solid var(--line);
+    border-radius:999px;padding:5px 10px;
+  }
+  .chip-dot{width:6px;height:6px;border-radius:50%;background:var(--topic)}
+
+  .hero{}
+  .word{
+    font-family:var(--serif);
+    font-size:clamp(44px,12.5vw,62px);
+    font-weight:500;letter-spacing:-.02em;line-height:1.12;
+    margin:0;
+  }
+  .ipa-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;color:var(--sub)}
+  .ipa{font-family:var(--serif);font-size:16px;letter-spacing:.02em}
+  .speak{
+    width:36px;height:36px;border-radius:50%;border:none;
+    background:var(--amber-soft);color:var(--amber);
+    display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:transform .15s ease,background .2s;
+  }
+  .speak:hover{transform:translateY(-1px)}
+  .speak:active{transform:scale(.93)}
+
+  .meaning{display:flex;align-items:baseline;justify-content:center;gap:9px;margin-top:28px}
+  .pos{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--amber)}
+  .meaning p{margin:0;font-size:21px;font-weight:500;letter-spacing:.01em}
+
+  .teach-note{color:var(--sub);font-size:12.5px;line-height:1.65;margin:20px auto 0;max-width:250px}
+
+  /* ---------------- 多义项 ---------------- */
+  .senses{margin:24px auto 0;max-width:330px;display:flex;flex-direction:column;gap:7px}
+  .sense{display:flex;align-items:baseline;gap:8px}
+  .sense .pos{font-size:13px;flex:0 0 auto;min-width:34px;text-align:right}
+  .sense p{margin:0;font-size:15px;line-height:1.55;text-align:left;color:var(--ink)}
+
+  /* ---------------- 发音指导 ---------------- */
+  .pron{margin-top:14px}
+  .pron-toggle{
+    display:inline-flex;align-items:center;gap:6px;
+    background:none;border:0;padding:6px 4px;cursor:pointer;
+    font:inherit;font-size:12.5px;color:var(--sub);letter-spacing:.02em;
+  }
+  .pron-toggle:hover{color:var(--ink)}
+  .pron-plus{color:var(--amber);font-size:14px;line-height:1}
+  .pron-body{
+    margin-top:8px;padding:16px 16px 14px;border-radius:16px;
+    background:var(--bg);text-align:left;
+  }
+  .syl-row{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+  .syl{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:7px 10px 6px;border-radius:11px;background:var(--chip);
+  }
+  .syl b{font-family:var(--serif);font-weight:500;font-size:18px;line-height:1}
+  .syl i{font-style:normal;font-size:10.5px;color:var(--sub)}
+  .syl.hi{background:var(--amber-soft)}
+  .syl.hi b,.syl.hi i{color:var(--amber)}
+  .pron-list{margin:12px 0 0;padding-left:15px;color:var(--sub);font-size:12.5px;line-height:1.7}
+  .pron-list li+li{margin-top:3px}
+  .pron-list b{color:var(--ink);font-weight:500}
+  .pron-wrong{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--sub)}
+  .pron-slow{
+    display:inline-flex;align-items:center;gap:6px;margin-top:12px;
+    border:1px solid var(--line);background:var(--card);color:var(--sub);
+    border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;cursor:pointer;
+  }
+  .pron-slow:hover{color:var(--ink);border-color:var(--sub)}
+  .pron-slow svg{width:14px;height:14px}
+
+
+  .actions{margin-top:auto;padding-top:22px;display:flex;gap:10px}
+  .card.teach .actions{margin-top:30px}
+
+  .btn{
+    height:52px;border-radius:14px;border:1px solid transparent;
+    font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:.02em;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    cursor:pointer;flex:1;
+    transition:transform .15s ease,background .2s,border-color .2s,color .2s;
+  }
+  .btn-primary{background:var(--ink);color:var(--card)}
+  .btn-primary:hover{transform:translateY(-1px)}
+  .btn-primary:active{transform:translateY(0) scale(.995)}
+  .btn-ghost{background:transparent;border-color:var(--line);color:var(--sub);flex:0 0 auto;padding:0 18px}
+  .btn-ghost:hover{color:var(--ink);border-color:var(--sub)}
+  kbd{font:500 10.5px var(--sans);opacity:.55;border:1px solid currentColor;border-radius:5px;padding:2px 5px;line-height:1}
+
+  /* ---------------- quiz ---------------- */
+  .quiz-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;letter-spacing:.1em;color:var(--sub)}
+  .card.quiz{justify-content:center}
+  .card.quiz .quiz-head{position:absolute;top:24px;left:22px;right:22px}
+  .card.quiz.read{text-align:center}
+  .card.quiz.spell{justify-content:flex-start}
+  .card.spell .spell-wrap{margin-top:auto}
+  .card.spell .actions{margin-top:auto;padding-top:0}
+  .step-label{color:var(--amber);font-weight:600;letter-spacing:.12em}
+  .prompt{font-family:var(--serif);font-size:clamp(36px,10vw,48px);font-weight:500;margin:24px 0 0;letter-spacing:-.01em;line-height:1.16}
+  .ask{color:var(--sub);font-size:13px;margin:8px 0 22px;letter-spacing:.01em}
+
+  .options{display:flex;flex-direction:column;gap:12px}
+  .options.n2 .opt{min-height:80px}
+  .opt{
+    display:flex;align-items:center;gap:12px;width:100%;min-height:64px;
+    padding:10px 14px;border:1px solid var(--line);border-radius:14px;
+    background:transparent;color:var(--ink);
+    font-family:var(--sans);font-size:16px;font-weight:500;line-height:1.35;text-align:left;
+    cursor:pointer;transition:border-color .18s,background .18s,transform .12s;
+  }
+  .opt b{
+    flex:0 0 24px;height:24px;border-radius:7px;border:1px solid var(--line);
+    display:grid;place-items:center;font:600 11px var(--sans);color:var(--sub);
+    transition:border-color .18s,color .18s;
+  }
+  .opt:hover:not(:disabled){border-color:var(--amber);background:var(--amber-soft)}
+  .opt:disabled{cursor:default}
+  .opt.correct{border-color:var(--green);background:var(--green-soft)}
+  .opt.correct b{border-color:var(--green);color:var(--green)}
+  .opt.wrong{border-color:var(--red);background:var(--red-soft)}
+  .opt.wrong b{border-color:var(--red);color:var(--red)}
+
+  .feedback{min-height:22px;margin-top:14px;font-size:13px;line-height:1.5;color:var(--sub);letter-spacing:.01em}
+  .feedback.ok{color:var(--green)}
+  .feedback.bad{color:var(--red)}
+
+  .after{padding-top:2px}
+
+  /* ---------------- spell ---------------- */
+  .zh-big{font-size:26px;font-weight:600;margin:28px 0 0;letter-spacing:.01em}
+  .spell-wrap{margin-top:12px}
+  .spell-note{text-align:center;font-size:12px;color:var(--sub);opacity:.75;margin:12px 0 0;letter-spacing:.04em}
+  .spell-input{
+    width:100%;border:none;border-bottom:2px solid var(--line);border-radius:0;
+    background:transparent;color:var(--ink);
+    font-family:var(--serif);font-size:32px;letter-spacing:.13em;text-align:center;
+    padding:12px 0 14px;outline:none;caret-color:var(--amber);
+    transition:border-color .2s,color .2s;
+  }
+  .spell-input::placeholder{color:transparent}
+  .spell-input:focus{border-color:var(--ink)}
+  .spell-input.ok{border-color:var(--green);color:var(--green)}
+  .spell-input.bad{border-color:var(--red);animation:shake .34s ease}
+
+  .spell-slots{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:16px}
+  .slot{
+    min-width:27px;height:34px;padding:0 5px;border-radius:8px;
+    display:grid;place-items:center;
+    font-family:var(--serif);font-size:19px;line-height:1;
+    background:var(--chip);color:var(--sub);
+    transition:background .2s,color .2s;
+  }
+  .slot.ok{background:var(--green-soft);color:var(--green)}
+  .slot.ask{background:transparent;border:1.5px dashed var(--sub);color:var(--sub);opacity:.75}
+  .slot.open{background:var(--amber-soft);color:var(--amber)}
+  .card.spell .feedback{text-align:center}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    18%{transform:translateX(-6px)}
+    38%{transform:translateX(5px)}
+    58%{transform:translateX(-3px)}
+    78%{transform:translateX(2px)}
+  }
+
+  /* ---------------- read ---------------- */
+  .mic-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;margin:30px 0 6px}
+  .mic{
+    width:92px;height:92px;border-radius:50%;border:1px solid var(--line);
+    background:var(--amber-soft);color:var(--amber);
+    display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:box-shadow .2s,transform .15s,background .2s,color .2s;
+  }
+  .mic:hover{transform:translateY(-1px)}
+  .mic.listening{animation:pulse 1.7s ease-out infinite}
+  .mic.ok{background:var(--green-soft);color:var(--green);border-color:var(--green)}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(180,122,51,.28)}
+    70%{box-shadow:0 0 0 16px rgba(180,122,51,0)}
+    100%{box-shadow:0 0 0 0 rgba(180,122,51,0)}
+  }
+  .bars{display:flex;align-items:center;justify-content:center;gap:4px;height:24px}
+  .bars i{width:3px;height:6px;border-radius:2px;background:var(--line);transition:background .2s}
+  .bars.on i{background:var(--amber);animation:eq .8s ease-in-out infinite}
+  .bars.on i:nth-child(2){animation-delay:.09s}
+  .bars.on i:nth-child(3){animation-delay:.18s}
+  .bars.on i:nth-child(4){animation-delay:.27s}
+  .bars.on i:nth-child(5){animation-delay:.36s}
+  @keyframes eq{0%,100%{height:6px}50%{height:21px}}
+  .read-hint{text-align:center;font-size:12.5px;color:var(--sub);margin:12px 0 0;line-height:1.6;min-height:20px}
+
+  /* ---------------- result ---------------- */
+  .card.result{justify-content:center;align-items:center;text-align:center}
+  .seal{
+    width:64px;height:64px;border-radius:50%;
+    background:var(--green-soft);color:var(--green);
+    display:grid;place-items:center;margin-bottom:18px;
+  }
+  .seal.soft{background:var(--amber-soft);color:var(--amber)}
+  .result-word{font-family:var(--serif);font-size:40px;font-weight:500;margin:0;letter-spacing:-.01em}
+  .result-sub{color:var(--sub);font-size:13px;margin:9px 0 24px;line-height:1.6}
+  .tally{width:100%;max-width:250px;border-top:1px solid var(--line)}
+  .tally-row{display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+  .tally-row b{font-weight:600;font-size:14px}
+  .tally-row b.ok{color:var(--green)}
+  .tally-row b.no{color:var(--red)}
+  .tally-row b.miss{color:var(--sub);opacity:.6}
+  .next-review{font-size:11.5px;color:var(--sub);letter-spacing:.04em;margin:18px 0 0}
+  .card.result .actions{width:100%;margin-top:26px;padding-top:0}
+
+  /* ---------------- footer ---------------- */
+  .hint{text-align:center;font-size:10.5px;color:var(--sub);letter-spacing:.08em;padding:13px 0 2px;min-height:36px}
+
+  @media (max-width:360px){
+    .card{padding:22px 18px}
+    .word{font-size:42px}
+    .actions{gap:8px}
+    .btn{font-size:14.5px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  }
+  button:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:14px}
+  .spell-input:focus,.spell-input:focus-visible{outline:none}
+
+  /* ---------------- chrome ---------------- */
+  [hidden]{display:none!important}
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+
+  /* ---------------- home ---------------- */
+  .card.home{justify-content:flex-start;padding-top:30px}
+  .prompt-zone{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center}
+  .home-date{font-size:10.5px;letter-spacing:.16em;color:var(--sub);margin:0}
+  .home-hi{font-family:var(--serif);font-size:29px;font-weight:500;margin:10px 0 0;letter-spacing:-.01em}
+  .home-sub{font-size:13px;color:var(--sub);margin:9px 0 0;line-height:1.65}
+  .ring-wrap{flex:1;display:grid;place-items:center;position:relative;min-height:230px}
+  .ring{position:absolute;width:196px;height:196px;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:7}
+  .ring .track{stroke:var(--line)}
+  .ring .bar{stroke:var(--amber);stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)}
+  .ring-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .ring-inner b{font-family:var(--serif);font-size:52px;font-weight:500;line-height:1;letter-spacing:-.03em}
+  .ring-inner span{font-size:12px;color:var(--sub);letter-spacing:.02em}
+  .ring-inner small{font-size:10px;letter-spacing:.18em;color:var(--sub);margin-top:7px}
+  .home .actions{margin-top:0;padding-top:0}
+  .home-stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);margin-top:24px;padding-top:18px}
+  .home-stat{text-align:center}
+  .home-stat b{display:block;font-family:var(--serif);font-size:21px;font-weight:500;letter-spacing:-.01em}
+  .home-stat span{display:block;font-size:10px;letter-spacing:.1em;color:var(--sub);margin-top:4px}
+
+  /* ---------------- settings ---------------- */
+  .card.settings{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding-bottom:34px}
+  .card.settings::-webkit-scrollbar{width:0}
+  .set-title{font-family:var(--serif);font-size:30px;font-weight:500;margin:4px 0 4px;letter-spacing:-.01em}
+  .set-lead{font-size:12px;color:var(--sub);margin:0 0 6px}
+  .set-group{border-top:1px solid var(--line);padding:18px 0 6px;margin-top:8px}
+  .set-group:first-of-type{border-top:0}
+  .set-group h2{font-size:10px;letter-spacing:.18em;color:var(--sub);margin:0 0 10px;font-weight:600}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0}
+  .set-row .set-txt{min-width:0}
+  .set-row b{display:block;font-size:14px;font-weight:600;letter-spacing:.01em}
+  .set-row small{display:block;font-size:11px;color:var(--sub);margin-top:4px;line-height:1.55}
+  .seg{display:inline-flex;gap:2px;padding:3px;background:var(--chip);border:1px solid var(--line);border-radius:11px;flex:0 0 auto}
+  .seg button{border:0;background:transparent;color:var(--sub);font:600 12.5px var(--sans);padding:7px 9px;border-radius:8px;cursor:pointer;transition:color .2s,background .2s}
+  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(30,20,5,.13)}
+  .switch{width:46px;height:27px;border-radius:999px;background:var(--line);border:0;position:relative;cursor:pointer;flex:0 0 auto;padding:0;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .2s}
+  .switch.on{background:var(--amber)}
+  .switch.on::after{transform:translateX(19px)}
+  .set-danger{width:100%;height:44px;border-radius:12px;border:1px solid var(--red);background:transparent;color:var(--red);font:600 13px var(--sans);cursor:pointer;transition:background .2s}
+  .set-danger:hover{background:var(--red-soft)}
+  .set-note{font-size:11px;color:var(--sub);line-height:1.7;margin:14px 0 0;opacity:.85}
+
+  /* ---------------- toast ---------------- */
+  .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:var(--ink);color:var(--card);font-size:12.5px;letter-spacing:.02em;padding:10px 16px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s;z-index:50;pointer-events:none}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <button class="icon-btn" id="backBtn" aria-label="返回" hidden></button>
+    <div class="brand">词光<span class="brand-sub">中考</span></div>
+    <div class="progress" id="progress" aria-label="关卡进度" hidden>
+      <i class="dot" data-i="0"></i><i class="dot" data-i="1"></i><i class="dot" data-i="2"></i>
+    </div>
+    <div class="top-right">
+      <button class="icon-btn" id="gearBtn" aria-label="设置"></button>
+    </div>
+  </header>
+
+  <main class="main" id="main"></main>
+
+  <footer class="hint" id="hint"></footer>
+</div>
+
+<script src="data/words.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  /* ----------------------------- 词条 ----------------------------- */
+  var FALLBACK = {
+    word: 'ability',
+    ipa: '/əˈbɪləti/',
+    pos: 'n.',
+    zh: '能力，才能',
+    cefr: 'A2',
+    topic: '生活',
+    topicColor: '#6E9A8B'
+  };
+  var BANK = (window.DW_WORDS && window.DW_WORDS.length) ? window.DW_WORDS : [FALLBACK];
+  BANK.forEach(function (w) { w.topicColor = w.color || w.topicColor || '#6E9A8B'; });
+
+  var queue = [];
+  var idx = 0;
+  var WORD = BANK[0];
+
+  /* 发音指导：数据里只有音标，音节/重音/要点单独维护。
+     正式版会把 1722 词的这份数据预编译进 words.js（音节来自词典，要点只覆盖高频易错词）。 */
+  var PRON = {
+    ability: {
+      syl: [
+        { t: 'a', ipa: 'ə', hi: false },
+        { t: 'bil', ipa: 'ˈbɪl', hi: true },
+        { t: 'i', ipa: 'ə', hi: false },
+        { t: 'ty', ipa: 'ti', hi: false }
+      ],
+      short: '重音在 bil，开头弱读 /ə/',
+      tips: [
+        '重音落在第二个音节 <b>bil</b>，读得最重、最长。',
+        '开头 <b>a-</b> 弱读成 /ə/，别读成「阿」。',
+        '词尾 <b>-ty</b> 读 /ti/，不是 /tɪ/。',
+        '中间 <b>-i-</b> 也是 /ə/，四个音节里有两个要轻轻带过。'
+      ],
+      wrong: '常见错读：/æˈbɪləti/（第一音节读重）、/əˈbɪlɪti/（把 -ty 读成 /tɪ/）。'
+    }
+  };
+
+
+  /* ----------------------------- 设置与进度 ----------------------------- */
+  var SET_DEF = { options: 3, daily: 5, read: true, accent: 'uk', auto: true, theme: null };
+
+  function readJSON(key, fallback) {
+    try {
+      var v = JSON.parse(localStorage.getItem(key));
+      return v && typeof v === 'object' ? v : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var cfg = readJSON('dw.settings', {});
+  function cfgGet(k) { return cfg[k] == null ? SET_DEF[k] : cfg[k]; }
+  function cfgSet(k, v) { cfg[k] = v; writeJSON('dw.settings', cfg); }
+
+  var prog = readJSON('dw.progress', { last: null, doneDate: null, done: 0, streak: 0, goalDate: null, goal: 0 });
+  var srs = readJSON('dw.srs', {});
+  var INTERVAL = [0, 1, 3, 7, 14, 30];
+
+  function dayNum() {
+    var d = new Date();
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  }
+  function dayStr(offset) {
+    var d = new Date();
+    if (offset) d.setDate(d.getDate() + offset);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function todayDone() {
+    return prog.doneDate === dayStr(0) ? (prog.done || 0) : 0;
+  }
+  function dailyTarget() {
+    return Math.min(Math.max(1, cfgGet('daily') || 5), BANK.length);
+  }
+  function rankOf(w) {
+    return ({ A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 })[w.cefr] || 3;
+  }
+  function isFresh(w) { return !srs[w.word] && rankOf(w) <= 3; }
+  function dueCount() {
+    var t = dayNum(), n = 0;
+    for (var k in srs) if (srs[k].d <= t) n += 1;
+    return n;
+  }
+  function freshCount() {
+    var n = 0;
+    for (var i = 0; i < BANK.length; i++) if (isFresh(BANK[i])) n += 1;
+    return n;
+  }
+  function todayGoal() {
+    if (prog.goalDate !== dayStr(0)) {
+      prog.goalDate = dayStr(0);
+      prog.goal = Math.max(1, Math.min(20, dueCount()) + Math.min(dailyTarget(), freshCount()));
+      writeJSON('dw.progress', prog);
+    }
+    return Math.max(1, prog.goal || dailyTarget());
+  }
+  function recordRun(solid) {
+    var t = dayStr(0);
+    if (prog.doneDate !== t) { prog.doneDate = t; prog.done = 0; }
+    prog.done = (prog.done || 0) + 1;
+    if (prog.last !== t) {
+      prog.streak = (prog.last === dayStr(-1) ? (prog.streak || 0) + 1 : 1);
+      prog.last = t;
+    }
+    if (solid) prog.mastered = (prog.mastered || 0) + 1;
+    writeJSON('dw.progress', prog);
+
+    var cur = srs[WORD.word] || { b: 0, d: 0, l: 0, seen: 0 };
+    var today = dayNum();
+    if (solid) {
+      cur.b = Math.min((cur.b || 0) + 1, 5);
+      cur.d = today + INTERVAL[cur.b];
+    } else {
+      cur.b = 0;
+      cur.l = (cur.l || 0) + 1;
+      cur.d = today;
+    }
+    cur.seen = today;
+    srs[WORD.word] = cur;
+    writeJSON('dw.srs', srs);
+  }
+  function nextReviewText() {
+    var s = srs[WORD.word];
+    if (!s) return '明天再来';
+    var days = s.d - dayNum();
+    return days <= 0 ? '今天再过一遍' : '下次复习 ' + days + ' 天后';
+  }
+
+  var ICONS = {
+    sun: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>',
+    speak: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3l5 4v-13l-5 4H4z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
+    check: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    back: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    x: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6h.03A1.7 1.7 0 0 0 10.6 3.04V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.24.57.79.98 1.51 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>'
+  };
+
+  /* ----------------------------- 状态 ----------------------------- */
+  var state = {
+    stage: 0,        // 0 教学 / 1 认 / 2 写 / 3 读 / 4 结算
+    rec: null,
+    sp: null,
+    rd: null,
+    tries: 0,
+    attempts: 0,
+    listening: false,
+    recorded: false
+  };
+  var locked = false;
+  var keys = {};
+  var accent = cfgGet('accent');
+  var recognizer = null;
+
+  var main = $('#main');
+  var hintEl = $('#hint');
+
+  /* ----------------------------- 主题与顶栏 ----------------------------- */
+  var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  applyTheme(cfgGet('theme') || (prefersDark ? 'dark' : 'light'));
+
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+  }
+
+  $('#gearBtn').innerHTML = ICONS.gear;
+  $('#backBtn').innerHTML = ICONS.back;
+  $('#gearBtn').onclick = goSettings;
+  $('#backBtn').onclick = goHome;
+
+  /* ----------------------------- 发音 ----------------------------- */
+  function speak() { say(WORD.word, 0.86); }
+  function speakSlow() { say(WORD.word, 0.52); }
+  function say(text, rate) {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = accent === 'uk' ? 'en-GB' : 'en-US';
+      u.rate = rate;
+      var v = pickVoice(u.lang);
+      if (v) u.voice = v;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* 进入某一关时自动读一遍；延迟 + 关卡校验，避免快速翻页时读到上一关 */
+  function autoSpeak(stage, delay) {
+    if (!cfgGet('auto')) return;
+    window.setTimeout(function () {
+      if (state.stage === stage) say(WORD.word, 0.88);
+    }, delay || 320);
+  }
+  function pickVoice(lang) {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      for (var i = 0; i < vs.length; i++) if (vs[i].lang === lang) return vs[i];
+      return null;
+    } catch (e) { return null; }
+  }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = function () { pickVoice(accent === 'uk' ? 'en-GB' : 'en-US'); };
+  }
+
+  /* ----------------------------- 视图骨架 ----------------------------- */
+  function paint(html, hint) {
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    main.innerHTML = '<div class="view">' + html + '</div>';
+    hintEl.textContent = hint || '';
+    locked = false;
+    keys = {};
+    updateProgress();
+  }
+
+  function updateProgress() {
+    var marks = [state.rec, state.sp, state.rd];
+    $$('.dot').forEach(function (d, i) {
+      d.className = 'dot';
+      if (marks[i] === true) d.classList.add('done');
+      else if (state.stage === i + 1 && state.stage < 4) d.classList.add('now');
+    });
+  }
+
+  /* ----------------------------- 页面切换 ----------------------------- */
+  function setChrome(mode) {
+    var learn = mode === 'learn';
+    $('#progress').hidden = !learn;
+    $('#gearBtn').hidden = mode !== 'home';
+    $('#backBtn').hidden = mode === 'home';
+    $('#backBtn').innerHTML = learn ? ICONS.x : ICONS.back;
+    document.body.setAttribute('data-page', mode);
+  }
+
+  function goHome() {
+    state.stage = -1;
+    setChrome('home');
+    renderHome();
+  }
+
+  function loadWord() {
+    state.rec = null; state.sp = null; state.rd = null;
+    state.tries = 0; state.attempts = 0;
+    state.recorded = false; state.listening = false;
+  }
+
+  function buildQueue() {
+    var t = dayNum();
+    var due = BANK.filter(function (w) {
+      var s = srs[w.word];
+      return !!s && s.d <= t;
+    }).sort(function (a, b) {
+      return (srs[a.word].d - srs[b.word].d) || (srs[a.word].b - srs[b.word].b);
+    }).slice(0, 20);
+
+    var fresh = BANK.filter(isFresh).sort(function (a, b) {
+      return (rankOf(a) - rankOf(b)) || a.word.localeCompare(b.word);
+    }).slice(0, dailyTarget());
+
+    return due.concat(fresh);
+  }
+
+  function startLesson() {
+    queue = buildQueue();
+    if (!queue.length) { toast('今天的词过完了，明天再来。'); return; }
+    idx = 0;
+    WORD = queue[0];
+    loadWord();
+    setChrome('learn');
+    renderTeach();
+  }
+
+  function nextWord() {
+    if (idx + 1 >= queue.length) { goHome(); return; }
+    idx += 1;
+    WORD = queue[idx];
+    loadWord();
+    renderTeach();
+  }
+
+  function goSettings() {
+    setChrome('settings');
+    renderSettings();
+  }
+
+  /* ----------------------------- 首页 ----------------------------- */
+  function statBlock(v, label) {
+    return '<div class="home-stat"><b>' + v + '</b><span>' + label + '</span></div>';
+  }
+
+  function renderHome() {
+    var d = new Date();
+    var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    var h = d.getHours();
+    var greet = h < 11 ? '早上好。' : h < 14 ? '中午好。' : h < 18 ? '下午好。' : '晚上好。';
+    var target = todayGoal();
+    var done = Math.min(todayDone(), target);
+    var dueN = dueCount();
+    var freshN = Math.min(dailyTarget(), freshCount());
+    var sub = done >= target
+      ? '今天这轮完成了，想再练一组也行。'
+      : done
+        ? '今天已完成 ' + done + ' / ' + target + ' 个词，接着来。'
+        : dueN
+          ? '先复习 ' + dueN + ' 个到期词' + (freshN ? '，再学 ' + freshN + ' 个新词' : '') + '。'
+          : '今天先学 ' + freshN + ' 个新词：认一下，写一遍，再读出声。';
+    var C = 2 * Math.PI * 54;
+    var off = C * (1 - done / target);
+
+    paint(
+      '<section class="card home">' +
+        '<p class="home-date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · ' + wd + '</p>' +
+        '<h1 class="home-hi">' + greet + '</h1>' +
+        '<p class="home-sub">' + sub + '</p>' +
+        '<div class="ring-wrap">' +
+          '<svg class="ring" viewBox="0 0 120 120" aria-hidden="true">' +
+            '<circle class="track" cx="60" cy="60" r="54"/>' +
+            '<circle class="bar" cx="60" cy="60" r="54" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '"/>' +
+          '</svg>' +
+          '<div class="ring-inner"><b>' + done + '</b><span>/ ' + target + '</span><small>今日</small></div>' +
+        '</div>' +
+        '<div class="actions"><button class="btn btn-primary" id="startBtn">' + (done >= target ? '再练一组' : '开始学习') + ' <kbd>⏎</kbd></button></div>' +
+        '<div class="home-stats">' +
+          statBlock(dueN, '待复习') +
+          statBlock(Object.keys(srs).length, '已学') +
+          statBlock(prog.streak || 0, '连续天数') +
+        '</div>' +
+      '</section>',
+      '设置里可以调选项数量和发音'
+    );
+    $('#startBtn').onclick = startLesson;
+    keys = { enter: startLesson };
+  }
+
+  /* ----------------------------- 设置 ----------------------------- */
+  function segRow(title, desc, key, opts) {
+    var cur = String(cfgGet(key));
+    var html = '<div class="set-row"><div class="set-txt"><b>' + title + '</b><small>' + desc + '</small></div>' +
+      '<div class="seg" data-key="' + key + '">';
+    opts.forEach(function (o) {
+      html += '<button type="button" data-v="' + o[0] + '"' + (cur === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>';
+    });
+    return html + '</div></div>';
+  }
+
+  function switchRow(title, desc, key) {
+    var on = key === 'dark'
+      ? document.documentElement.getAttribute('data-theme') === 'dark'
+      : !!cfgGet(key);
+    return '<div class="set-row"><div class="set-txt"><b>' + title + '</b><small>' + desc + '</small></div>' +
+      '<button type="button" class="switch' + (on ? ' on' : '') + '" data-switch="' + key + '" aria-pressed="' + on + '"></button></div>';
+  }
+
+  function renderSettings() {
+    paint(
+      '<section class="card settings">' +
+        '<h1 class="set-title">设置</h1>' +
+        '<p class="set-lead">只存在这台设备的浏览器里。</p>' +
+        '<div class="set-group"><h2>学习</h2>' +
+          segRow('每关选项', '认词时给几个中文选项', 'options', [['2', '2 选 1'], ['3', '3 选 1'], ['4', '4 选 1']]) +
+          segRow('每日新词', '词库 ' + BANK.length + ' 个，每天过几个', 'daily', [['5', '5 个'], ['10', '10 个'], ['20', '20 个']]) +
+          switchRow('跟读关', '麦克风不可用时会自动降级', 'read') +
+        '</div>' +
+        '<div class="set-group"><h2>发音</h2>' +
+          switchRow('自动播报', '进入每一关时自动读一遍', 'auto') +
+          segRow('朗读口音', '跟读和听音都用它', 'accent', [['uk', '英式'], ['us', '美式']]) +
+        '</div>' +
+        '<div class="set-group"><h2>外观</h2>' +
+          switchRow('深色模式', '夜里背单词不刺眼', 'dark') +
+        '</div>' +
+        '<div class="set-group"><h2>数据</h2>' +
+          '<button type="button" class="set-danger" id="clearBtn">清空本机进度</button>' +
+          '<p class="set-note">连续天数和掌握数会归零，设置保留。</p>' +
+        '</div>' +
+      '</section>',
+      '改动即时生效'
+    );
+
+    $$('.seg').forEach(function (seg) {
+      var key = seg.getAttribute('data-key');
+      seg.querySelectorAll('button').forEach(function (b) {
+        b.onclick = function () {
+          var v = b.getAttribute('data-v');
+          if (key === 'options' || key === 'daily') v = parseInt(v, 10);
+          cfgSet(key, v);
+          if (key === 'accent') accent = v;
+          seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        };
+      });
+    });
+
+    $$('.switch').forEach(function (sw) {
+      sw.onclick = function () {
+        var key = sw.getAttribute('data-switch');
+        var on;
+        if (key === 'dark') {
+          on = document.documentElement.getAttribute('data-theme') !== 'dark';
+          applyTheme(on ? 'dark' : 'light');
+          cfgSet('theme', on ? 'dark' : 'light');
+        } else {
+          on = !cfgGet(key);
+          cfgSet(key, on);
+          if (key === 'auto' && !on && 'speechSynthesis' in window) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+          }
+        }
+        sw.classList.toggle('on', on);
+        sw.setAttribute('aria-pressed', on);
+      };
+    });
+
+    $('#clearBtn').onclick = function () {
+      prog = { last: null, doneDate: null, done: 0, streak: 0, goalDate: null, goal: 0 };
+      srs = {};
+      writeJSON('dw.progress', prog);
+      writeJSON('dw.srs', srs);
+      toast('已清空本机进度');
+    };
+  }
+
+  var toastEl = null, toastTimer = null;
+  function toast(msg) {
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.className = 'toast';
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+  }
+
+  function setFeedback(text, tone) {
+    var fb = $('#fb');
+    if (!fb) return;
+    fb.textContent = text || '';
+    fb.className = 'feedback' + (tone ? ' ' + tone : '');
+  }
+
+  function showContinue(label, fn) {
+    var after = $('#after');
+    if (!after) { keys = { enter: fn }; return; }
+    var b = document.createElement('button');
+    b.className = 'btn btn-primary';
+    b.style.marginTop = '14px';
+    b.textContent = label;
+    b.onclick = fn;
+    after.appendChild(b);
+    keys = { enter: fn };
+  }
+
+  function replaceActions(label, fn) {
+    var acts = $('.actions');
+    if (!acts) { showContinue(label, fn); return; }
+    acts.innerHTML = '';
+    var b = document.createElement('button');
+    b.className = 'btn btn-primary';
+    b.textContent = label;
+    b.onclick = fn;
+    acts.appendChild(b);
+    keys = { enter: fn };
+  }
+
+  /* ----------------------------- 0 教学卡 ----------------------------- */
+  function renderTeach() {
+    state.stage = 0;
+    var pron = PRON[WORD.word];
+    paint(
+      '<section class="card teach" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="teach-inner">' +
+        '<div class="card-top">' +
+          '<span class="chip"><i class="chip-dot"></i>' + WORD.topic + '</span>' +
+          '<span class="chip">CEFR ' + WORD.cefr + '</span>' +
+        '</div>' +
+        '<div class="hero">' +
+          '<h1 class="word">' + WORD.word + '</h1>' +
+          '<div class="ipa-row">' +
+            '<span class="ipa">' + WORD.ipa + '</span>' +
+            '<button class="speak" id="speakBtn" aria-label="朗读单词">' + ICONS.speak + '</button>' +
+          '</div>' +
+        '</div>' +
+        meaningBlock(WORD) +
+        '<p class="teach-note">' + (queue.length > 1 ? '第 ' + (idx + 1) + ' / ' + queue.length + ' 个词<br>' : '') + '先看一眼，接下来认、写、读。</p>' +
+        (pron ? pronBlock(pron) : '') +
+        '<div class="actions">' +
+          '<button class="btn btn-primary" id="startBtn">开始测试 <kbd>⏎</kbd></button>' +
+        '</div>' +
+        '</div>' +
+      '</section>',
+      '按 ⏎ 开始测试'
+    );
+    $('#speakBtn').onclick = speak;
+    $('#startBtn').onclick = startQuiz;
+    if (pron) {
+      var body = $('#pronBody');
+      $('#pronToggle').onclick = function () {
+        var open = body.hidden;
+        body.hidden = !open;
+        $('#pronToggle').setAttribute('aria-expanded', String(open));
+        $('#pronPlus').textContent = open ? '－' : '＋';
+      };
+      $('#slowBtn').onclick = speakSlow;
+    }
+    keys = { enter: startQuiz, space: speak };
+    autoSpeak(0, 380);
+  }
+
+  /* 多词性拆成多行；只有一个义项时保持原来的单行样式 */
+  function primary(w) {
+    return (w.senses && w.senses.length) ? w.senses[0] : { pos: w.pos || '', zh: w.zh || '' };
+  }
+  function zhOf(w) { return primary(w).zh; }
+  function posOf(w) { return String(primary(w).pos || '').split(' ')[0]; }
+
+  function meaningBlock(w) {
+    var list = (w.senses && w.senses.length) ? w.senses : [{ pos: w.pos || '', zh: w.zh || '' }];
+    if (list.length === 1) {
+      return '<div class="meaning"><span class="pos">' + list[0].pos + '</span><p>' + list[0].zh + '</p></div>';
+    }
+    return '<div class="senses">' + list.map(function (s) {
+      return '<div class="sense"><span class="pos">' + s.pos + '</span><p>' + s.zh + '</p></div>';
+    }).join('') + '</div>';
+  }
+
+  function pronBlock(p) {
+    return '<div class="pron">' +
+      '<button class="pron-toggle" id="pronToggle" aria-expanded="false"><span>怎么读</span><span class="pron-plus" id="pronPlus">＋</span></button>' +
+      '<div class="pron-body" id="pronBody" hidden>' +
+        '<div class="syl-row">' +
+          p.syl.map(function (s) {
+            return '<span class="syl' + (s.hi ? ' hi' : '') + '"><b>' + s.t + '</b><i>/' + s.ipa + '/</i></span>';
+          }).join('') +
+        '</div>' +
+        '<ul class="pron-list">' +
+          p.tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') +
+        '</ul>' +
+        (p.wrong ? '<p class="pron-wrong">' + p.wrong + '</p>' : '') +
+        '<button class="pron-slow" id="slowBtn">' + ICONS.speak + ' 慢速听</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function startQuiz() {
+    state.stage = 1;
+    renderChoice();
+  }
+
+  function wordPos() { return '第 ' + (idx + 1) + ' / ' + (queue.length || BANK.length) + ' 词'; }
+
+  /* 干扰项：同词性、首义不同；避开与正确释义共用汉字的近义词（about 的「大约」不能和「大概」同框） */
+  function pickOpts(n) {
+    var pos0 = posOf(WORD);
+    var zh0 = zhOf(WORD);
+    var pool = BANK.filter(function (w) {
+      return w.word !== WORD.word && posOf(w) === pos0 && zhOf(w) !== zh0;
+    });
+    if (pool.length < n) {
+      pool = BANK.filter(function (w) { return w.word !== WORD.word && zhOf(w) !== zh0; });
+    }
+
+    var A = zhChars(zh0);
+    var clean = pool.filter(function (w) {
+      var c = zhChars(zhOf(w)), ov = 0, k;
+      for (k in c) if (A[k]) ov += 1;
+      return ov === 0;
+    });
+    if (clean.length >= n) pool = clean;
+    else {
+      var lax = pool.filter(function (w) {
+        var c = zhChars(zhOf(w)), ov = 0, k;
+        for (k in c) if (A[k]) ov += 1;
+        return ov <= 1;
+      });
+      if (lax.length >= n) pool = lax;
+    }
+
+    var seen = {};
+    pool = shuffle(pool.slice()).filter(function (w) {
+      if (seen[zhOf(w)]) return false;
+      seen[zhOf(w)] = 1;
+      return true;
+    }).slice(0, n);
+    var out = pool.map(function (w) { return { t: zhOf(w), ok: false }; });
+    out.push({ t: zh0, ok: true });
+    return shuffle(out);
+  }
+
+  function zhChars(s) {
+    var set = {};
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (c >= '\u4e00' && c <= '\u9fa5') set[c] = 1;
+    }
+    return set;
+  }
+
+  /* ----------------------------- 1 选择 ----------------------------- */
+  function renderChoice() {
+    state.stage = 1;
+    var n = Math.max(2, Math.min(4, cfgGet('options')));
+    var opts = pickOpts(n - 1);
+
+    paint(
+      '<section class="card quiz" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="quiz-head"><span class="step-label">第一关 · 认</span><span>' + wordPos() + '</span></div>' +
+        '<div class="prompt-zone">' +
+          '<h2 class="prompt">' + WORD.word + '</h2>' +
+          '<p class="ask">选出正确的中文意思</p>' +
+        '</div>' +
+        '<div class="options' + (n === 2 ? ' n2' : '') + '" id="options">' +
+          opts.map(function (o, i) {
+            return '<button class="opt" data-ok="' + o.ok + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="feedback" id="fb" aria-live="polite"></div>' +
+        '<div class="after" id="after"></div>' +
+      '</section>',
+      '按 1–' + n + ' 选择'
+    );
+
+    var buttons = $$('.opt');
+    buttons.forEach(function (btn) {
+      btn.onclick = function () { pick(btn, buttons); };
+    });
+    keys = { num: function (i) { if (buttons[i]) buttons[i].click(); } };
+    autoSpeak(1, 420);
+  }
+
+  function pick(btn, buttons) {
+    if (locked) return;
+    locked = true;
+    buttons.forEach(function (b) { b.disabled = true; });
+
+    var ok = btn.getAttribute('data-ok') === 'true';
+    if (ok) {
+      state.rec = true;
+      btn.classList.add('correct');
+      setFeedback('答对了。', 'ok');
+      window.setTimeout(function () { state.stage = 2; renderSpell(); }, 720);
+    } else {
+      state.rec = false;
+      btn.classList.add('wrong');
+      buttons.forEach(function (b) { if (b.getAttribute('data-ok') === 'true') b.classList.add('correct'); });
+      setFeedback('正确答案：' + zhOf(WORD), 'bad');
+      showContinue('继续', function () { state.stage = 2; renderSpell(); });
+    }
+  }
+
+  /* ----------------------------- 2 拼写 ----------------------------- */
+  function renderSpell() {
+    state.stage = 2;
+    state.tries = 0;
+    paint(
+      '<section class="card quiz spell" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="quiz-head"><span class="step-label">第二关 · 写</span><span>' + wordPos() + '</span></div>' +
+        '<p class="zh-big">' + zhOf(WORD) + '</p>' +
+        '<p class="ask">拼出对应的英文单词</p>' +
+        '<div class="spell-wrap">' +
+          '<input id="spellInput" class="spell-input" type="text" placeholder=" " maxlength="30" ' +
+            'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' +
+            'inputmode="text" aria-label="拼写单词" />' +
+        '</div>' +
+        '<div class="spell-slots" id="slots" hidden aria-hidden="true"></div>' +
+        '<p class="spell-note">不区分大小写 · 只写英文单词</p>' +
+        '<div class="feedback" id="fb" aria-live="polite"></div>' +
+        '<div class="actions">' +
+          '<button class="btn btn-ghost" id="hintBtn">给个提示</button>' +
+          '<button class="btn btn-primary" id="submitBtn">提交 <kbd>⏎</kbd></button>' +
+        '</div>' +
+      '</section>',
+      '拼完按 ⏎ 提交'
+    );
+
+    var input = $('#spellInput');
+    input.focus();
+    $('#hintBtn').onclick = function () {
+      var t = spellTarget();
+      setFeedback('以 ' + t.charAt(0) + ' 开头，一共 ' + t.length + ' 个字母。', '');
+      renderSlots(input.value, false, true);
+    };
+    $('#submitBtn').onclick = submitSpell;
+    keys = { enter: submitSpell };
+  }
+
+  function submitSpell() {
+    if (state.stage !== 2 || state.sp !== null) return;
+    var input = $('#spellInput');
+    if (!input) return;
+
+    var value = normalize(input.value).replace(/\s+/g, '');
+    if (!value) {
+      setFeedback('先拼一遍再提交。', 'bad');
+      flash(input);
+      input.focus();
+      return;
+    }
+
+    if (value === spellTarget()) {
+      state.sp = true;
+      locked = true;
+      input.classList.add('ok');
+      input.disabled = true;
+      setFeedback('拼写正确。', 'ok');
+      say(WORD.word, 0.9);
+      window.setTimeout(afterSpell, 760);
+      return;
+    }
+
+    state.tries += 1;
+    if (state.tries === 1) {
+      flash(input);
+      setFeedback(spellFeedback(value), 'bad');
+      renderSlots(value, false);
+      input.select();
+    } else {
+      state.sp = false;
+      input.disabled = true;
+      input.blur();
+      renderSlots(value, true);
+      setFeedback('正确拼写：' + WORD.word, '');
+      say(WORD.word, 0.75);
+      replaceActions('继续', afterSpell);
+      hintEl.textContent = '按 ⏎ 继续';
+    }
+  }
+
+  function spellFeedback(value) {
+    var target = spellTarget();
+    if (value.length < target.length) return '还差 ' + (target.length - value.length) + ' 个字母，看看字母格里的空位。';
+    if (value.length > target.length) return '多了 ' + (value.length - target.length) + ' 个字母，看看字母格里的空位。';
+    var diff = 0;
+    for (var i = 0; i < target.length; i++) if (value.charAt(i) !== target.charAt(i)) diff++;
+    return diff ? '有 ' + diff + ' 个字母不对，看看字母格里的空位。' : '还差一点，再试一次。';
+  }
+
+  /* 用 LCS 对齐，标出目标词里哪些字母写对了，避免少字母时整体错位 */
+  function lcsMarks(value, target) {
+    var m = value.length, n = target.length, i, j;
+    var dp = [];
+    for (i = 0; i <= m; i++) {
+      dp[i] = [];
+      for (j = 0; j <= n; j++) dp[i][j] = 0;
+    }
+    for (i = 1; i <= m; i++) {
+      for (j = 1; j <= n; j++) {
+        dp[i][j] = value.charAt(i - 1) === target.charAt(j - 1)
+          ? dp[i - 1][j - 1] + 1
+          : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+    var marks = [];
+    for (j = 0; j < n; j++) marks[j] = false;
+    i = m; j = n;
+    while (i > 0 && j > 0) {
+      if (value.charAt(i - 1) === target.charAt(j - 1)) { marks[j - 1] = true; i--; j--; }
+      else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
+      else j--;
+    }
+    return marks;
+  }
+
+  function renderSlots(value, reveal, firstOnly) {
+    var el = $('#slots');
+    if (!el) return;
+    el.hidden = false;
+    var target = spellTarget();
+    var marks = lcsMarks(normalize(value).replace(/\s+/g, ''), target);
+    el.innerHTML = target.split('').map(function (ch, i) {
+      var ok = marks[i] || (firstOnly && i === 0);
+      var cls = reveal ? 'open' : (ok ? 'ok' : 'ask');
+      return '<span class="slot ' + cls + '">' + (reveal || ok ? ch : '?') + '</span>';
+    }).join('');
+  }
+
+  function flash(el) {
+    el.classList.add('bad');
+    window.setTimeout(function () { el.classList.remove('bad'); }, 380);
+  }
+
+  function afterSpell() {
+    if (cfgGet('read')) { state.stage = 3; renderRead(); }
+    else { state.stage = 4; renderResult(); }
+  }
+
+  /* ----------------------------- 3 读出 ----------------------------- */
+  function getSR() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function renderRead() {
+    state.stage = 3;
+    state.attempts = 0;
+    state.rd = null;
+    paint(
+      '<section class="card quiz read" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="quiz-head"><span class="step-label">第三关 · 读</span><span>' + wordPos() + '</span></div>' +
+        '<h2 class="prompt">' + WORD.word + '</h2>' +
+        '<div class="ipa-row">' +
+          '<span class="ipa">' + WORD.ipa + '</span>' +
+          '<button class="speak" id="speakBtn" aria-label="朗读单词">' + ICONS.speak + '</button>' +
+        '</div>' +
+        '<p class="ask">先听一遍，再读出这个词</p>' +
+        '<div class="mic-wrap">' +
+          '<button class="mic" id="micBtn" aria-label="录音跟读">' + ICONS.mic + '</button>' +
+          '<div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+        '</div>' +
+        '<p class="read-hint" id="readHint">点击麦克风开始</p>' +
+        '<div class="feedback" id="fb" aria-live="polite"></div>' +
+        '<div class="after" id="after"></div>' +
+      '</section>',
+      'R 重听 · 点击麦克风朗读'
+    );
+
+    $('#speakBtn').onclick = speak;
+    $('#micBtn').onclick = toggleListen;
+    keys = { r: speak };
+
+    if (location.protocol === 'file:') setReadHint('本机文件可能禁麦 · 双击「启动.cmd」用 localhost 打开');
+
+    window.setTimeout(function () {
+      if (getSR()) return;
+      showUnsupported(location.protocol === 'file:'
+        ? '用本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」，从 localhost 打开就能跟读。'
+        : '当前浏览器不支持语音识别，先听标准音，再自己读一遍。');
+    }, 60);
+
+    autoSpeak(3, 260);
+  }
+
+  function setMicState(s) {
+    var mic = $('#micBtn');
+    if (mic) {
+      mic.classList.toggle('listening', s === 'listening');
+      mic.classList.toggle('ok', s === 'ok');
+      if (s === 'hidden') mic.style.display = 'none';
+    }
+    var bars = $('#bars');
+    if (bars) {
+      bars.classList.toggle('on', s === 'listening');
+      if (s === 'hidden') bars.style.display = 'none';
+    }
+  }
+
+  function setReadHint(text) {
+    var el = $('#readHint');
+    if (el) el.textContent = text;
+  }
+
+  function toggleListen() {
+    if (state.stage !== 3 || state.rd === true) return;
+    if (state.listening) {
+      try { if (recognizer) recognizer.stop(); } catch (e) {}
+      return;
+    }
+    var SR = getSR();
+    if (!SR) { showUnsupported(); return; }
+
+    try {
+      recognizer = new SR();
+      recognizer.lang = accent === 'uk' ? 'en-GB' : 'en-US';
+      recognizer.interimResults = false;
+      recognizer.maxAlternatives = 3;
+      recognizer.continuous = false;
+
+      recognizer.onstart = function () {
+        state.listening = true;
+        setMicState('listening');
+        setReadHint('请朗读…');
+        setFeedback('', '');
+      };
+      recognizer.onresult = function (ev) {
+        var alts = [];
+        var res = ev.results[0];
+        for (var i = 0; i < res.length; i++) alts.push(res[i].transcript);
+        handleHeard(alts);
+      };
+      recognizer.onerror = function (ev) {
+        state.listening = false;
+        if (state.rd === true) return;
+        setMicState('idle');
+        var err = ev.error || 'unknown';
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          showUnsupported(location.protocol === 'file:'
+            ? '本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」，从 localhost 打开就能跟读。'
+            : '麦克风被拒绝，或当前页面不允许使用语音识别。');
+        } else if (err === 'network') {
+          showUnsupported('语音识别需要联网，当前网络不可用。');
+        } else if (err === 'no-speech') {
+          setReadHint('没听到声音，再试一次。');
+        } else {
+          setReadHint('没听清（' + err + '），再试一次。');
+        }
+      };
+      recognizer.onend = function () {
+        state.listening = false;
+        if (state.rd === true) return;
+        setMicState('idle');
+      };
+
+      recognizer.start();
+    } catch (e) {
+      showUnsupported('语音识别启动失败。');
+    }
+  }
+
+  function handleHeard(alts) {
+    state.listening = false;
+    var hit = alts.some(matchWord);
+
+    if (hit) {
+      state.rd = true;
+      setMicState('ok');
+      setReadHint('识别通过。');
+      setFeedback('读对了。', 'ok');
+      locked = true;
+      window.setTimeout(function () { state.stage = 4; renderResult(); }, 900);
+      return;
+    }
+
+    state.attempts += 1;
+    setMicState('idle');
+    var heard = alts[0] ? '「' + alts[0] + '」' : '';
+
+    if (state.attempts >= 2) {
+      state.rd = null;
+      setReadHint('识别到 ' + (heard || '…') + '。');
+      setFeedback('这关先跳过，不影响笔试进度。', 'bad');
+      showContinue('继续', function () { state.stage = 4; renderResult(); });
+    } else {
+      var tip = PRON[WORD.word] ? ' ' + PRON[WORD.word].short + '。' : '';
+      setReadHint('我听到的是 ' + (heard || '…') + '，再试一次。' + tip);
+    }
+  }
+
+  function showUnsupported(msg) {
+    if (state.stage !== 3) return;
+    setMicState('hidden');
+    setReadHint(msg || '当前环境用不了语音识别，可以先听标准音，自己读一遍。');
+    if (!state.rd) {
+      state.rd = null;
+      showContinue('继续（不记录朗读）', function () { state.stage = 4; renderResult(); });
+    }
+  }
+
+  function matchWord(text) {
+    var target = WORD.word;
+    var h = normalize(text).replace(/[^a-z' -]/g, '');
+    if (!h) return false;
+    if (h === target) return true;
+    if (h.split(/\s+/).indexOf(target) > -1) return true;
+    var joined = h.replace(/[\s'-]/g, '');
+    if (joined === target) return true;
+    return target.length > 3 && levenshtein(joined, target) <= 1;
+  }
+
+  /* ----------------------------- 4 结算 ----------------------------- */
+  function renderResult() {
+    state.stage = 4;
+    var solid = state.rec === true && state.sp === true;
+    var readOff = !cfgGet('read');
+
+    if (!state.recorded) {
+      state.recorded = true;
+      recordRun(solid);
+      if (!solid && queue.length < 12) queue.push(WORD);
+    }
+    var when = nextReviewText();
+    var sub = solid
+      ? (readOff
+          ? '认、写通过，' + when
+          : state.rd === true
+            ? '三关通过，' + when
+            : state.rd === false
+              ? '认、写通过，跟读没过，' + when
+              : '认、写通过，跟读没记录，' + when)
+      : '还有一关没过，' + when;
+
+    paint(
+      '<section class="card result" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="seal' + (solid ? '' : ' soft') + '">' + ICONS.check + '</div>' +
+        '<h2 class="result-word">' + WORD.word + '</h2>' +
+        '<p class="result-sub">' + sub + '</p>' +
+        '<div class="tally">' +
+          tallyRow('认 · 选出释义', state.rec) +
+          tallyRow('写 · 拼写单词', state.sp) +
+          tallyRow('读 · 跟读发音', readOff ? 'off' : state.rd) +
+        '</div>' +
+        '<p class="next-review">第 ' + (idx + 1) + ' / ' + queue.length + ' 个词 · ' + when + '</p>' +
+        '<div class="actions"><button class="btn btn-primary" id="nextBtn">' + (idx + 1 >= queue.length ? '完成今日' : '下一个词') + '</button></div>' +
+      '</section>',
+      idx + 1 >= queue.length ? '按 ⏎ 完成' : '按 ⏎ 下一个词'
+    );
+    $('#nextBtn').onclick = nextWord;
+    keys = { enter: nextWord };
+  }
+
+  function tallyRow(label, val) {
+    var txt = val === true ? '✓' : (val === false ? '✕' : (val === 'off' ? '关闭' : '—'));
+    var cls = val === true ? 'ok' : (val === false ? 'no' : 'miss');
+    return '<div class="tally-row"><span>' + label + '</span><b class="' + cls + '">' + txt + '</b></div>';
+  }
+
+  /* ----------------------------- 工具 ----------------------------- */
+  function normalize(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[’‘`]/g, "'")
+      .replace(/[^a-z'\- ]/g, '')
+      .trim().replace(/\s+/g, ' ');
+  }
+
+  /* 拼写比较时忽略空格，避免"abi lity"被算成多一个字母 */
+  function spellTarget() {
+    return WORD.word.toLowerCase().replace(/\s+/g, '');
+  }
+
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(
+          prev[j] + 1,
+          cur[j - 1] + 1,
+          prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1)
+        );
+      }
+      var tmp = prev; prev = cur; cur = tmp;
+    }
+    return prev[n];
+  }
+
+  /* ----------------------------- 键盘 ----------------------------- */
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' && e.key !== 'Enter') return;
+
+    if (e.key === 'Enter') {
+      if (keys.enter && !e.repeat) { e.preventDefault(); keys.enter(); }
+      return;
+    }
+    if (/^[1-4]$/.test(e.key) && keys.num) { keys.num(parseInt(e.key, 10) - 1); return; }
+    if (e.key === ' ' && keys.space) { e.preventDefault(); keys.space(); return; }
+    if ((e.key === 'r' || e.key === 'R') && keys.r) { keys.r(); }
+  });
+
+  /* ----------------------------- 启动 ----------------------------- */
+  goHome();
+})();
+</script>
+</body>
+</html>
+

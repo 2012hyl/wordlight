@@ -1,0 +1,14 @@
+# 本地产物 / 临时文件
+_c.js
+_t_*.html
+_*.png
+_*.py
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.pyc
