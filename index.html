@@ -176,6 +176,8 @@
   .pron-list li+li{margin-top:3px}
   .pron-list b{color:var(--ink);font-weight:500}
   .pron-wrong{margin:10px 0 0;font-size:11.5px;line-height:1.6;color:var(--sub)}
+  .pron-note{margin:10px 0 0;font-size:12px;line-height:1.6;color:var(--sub);text-align:center}
+  .syl.ipa b{font-family:var(--sans);font-size:13.5px;letter-spacing:.01em}
   .pron-slow{
     display:inline-flex;align-items:center;gap:6px;margin-top:12px;
     border:1px solid var(--line);background:var(--card);color:var(--sub);
@@ -302,6 +304,23 @@
   .bars.on i:nth-child(5){animation-delay:.36s}
   @keyframes eq{0%,100%{height:6px}50%{height:21px}}
   .read-hint{text-align:center;font-size:12.5px;color:var(--sub);margin:12px 0 0;line-height:1.6;min-height:20px}
+  .voice-wrap{margin-top:10px;text-align:center}
+
+  /* ---------------- listen / dictation ---------------- */
+  .speaker{
+    width:88px;height:88px;border-radius:50%;border:1px solid var(--line);
+    background:var(--amber-soft);color:var(--amber);
+    display:grid;place-items:center;cursor:pointer;padding:0;
+    transition:transform .15s,box-shadow .2s;
+  }
+  .speaker:hover{transform:translateY(-1px)}
+  .speaker.playing{animation:pulse 1.7s ease-out infinite}
+  .speaker svg{width:26px;height:26px}
+  .listen-zone{display:flex;flex-direction:column;align-items:center;gap:14px;margin:22px 0 4px}
+  .listen-zone .ask{font-size:12.5px;color:var(--sub);margin:0}
+  .speaker.mini{width:58px;height:58px;margin:0 auto}
+  .speaker.mini svg{width:20px;height:20px}
+  .dictation .listen-zone{margin:8px 0 2px}
 
   /* ---------------- result ---------------- */
   .card.result{justify-content:center;align-items:center;text-align:center}
@@ -365,12 +384,12 @@
   /* ---------------- settings ---------------- */
   .card.settings{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding-bottom:34px}
   .card.settings::-webkit-scrollbar{width:0}
-  .set-title{font-family:var(--serif);font-size:30px;font-weight:500;margin:4px 0 4px;letter-spacing:-.01em}
-  .set-lead{font-size:12px;color:var(--sub);margin:0 0 6px}
-  .set-group{border-top:1px solid var(--line);padding:18px 0 6px;margin-top:8px}
+  .set-title{font-family:var(--serif);font-size:28px;font-weight:500;margin:2px 0 2px;letter-spacing:-.01em}
+  .set-lead{font-size:12px;color:var(--sub);margin:0 0 4px}
+  .set-group{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:6px}
   .set-group:first-of-type{border-top:0}
-  .set-group h2{font-size:10px;letter-spacing:.18em;color:var(--sub);margin:0 0 10px;font-weight:600}
-  .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0}
+  .set-group h2{font-size:10px;letter-spacing:.18em;color:var(--sub);margin:0 0 8px;font-weight:600}
+  .set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 0}
   .set-row .set-txt{min-width:0}
   .set-row b{display:block;font-size:14px;font-weight:600;letter-spacing:.01em}
   .set-row small{display:block;font-size:11px;color:var(--sub);margin-top:4px;line-height:1.55}
@@ -409,6 +428,7 @@
 </div>
 
 <script src="data/words.js"></script>
+<script src="data/pron.js"></script>
 <script>
 (function () {
   'use strict';
@@ -433,10 +453,9 @@
   var idx = 0;
   var WORD = BANK[0];
 
-  /* 发音指导：数据里只有音标，音节/重音/要点单独维护。
-     正式版会把 1722 词的这份数据预编译进 words.js（音节来自词典，要点只覆盖高频易错词）。 */
-  var PRON = {
-    ability: {
+  /* 发音数据：data/pron.js 由音标自动切音节；ability 用人工版覆盖 */
+  var PRON = window.DW_PRON || {};
+  PRON.ability = {
       syl: [
         { t: 'a', ipa: 'ə', hi: false },
         { t: 'bil', ipa: 'ˈbɪl', hi: true },
@@ -451,12 +470,11 @@
         '中间 <b>-i-</b> 也是 /ə/，四个音节里有两个要轻轻带过。'
       ],
       wrong: '常见错读：/æˈbɪləti/（第一音节读重）、/əˈbɪlɪti/（把 -ty 读成 /tɪ/）。'
-    }
   };
 
 
   /* ----------------------------- 设置与进度 ----------------------------- */
-  var SET_DEF = { options: 3, daily: 5, read: true, accent: 'uk', auto: true, theme: null };
+  var SET_DEF = { options: 3, daily: 5, read: true, accent: 'uk', auto: true, rate: 1, listenReview: true, theme: null };
 
   function readJSON(key, fallback) {
     try {
@@ -597,7 +615,8 @@
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = accent === 'uk' ? 'en-GB' : 'en-US';
-      u.rate = rate;
+      var k = parseFloat(cfgGet('rate')) || 1;
+      u.rate = Math.max(0.5, Math.min(1.4, (rate || 0.9) * k));
       var v = pickVoice(u.lang);
       if (v) u.voice = v;
       window.speechSynthesis.speak(u);
@@ -614,8 +633,22 @@
   function pickVoice(lang) {
     try {
       var vs = window.speechSynthesis.getVoices() || [];
-      for (var i = 0; i < vs.length; i++) if (vs[i].lang === lang) return vs[i];
-      return null;
+      var want = lang === 'en-GB' ? 'en-GB' : 'en-US';
+      var cand = vs.filter(function (v) {
+        return v.lang && v.lang.replace('_', '-').indexOf(want) === 0;
+      });
+      if (!cand.length) return null;
+      function score(v) {
+        var n = (v.name || '').toLowerCase(), s = 0;
+        if (v.localService) s += 1;
+        if (/natural|neural|premium|enhanced/.test(n)) s += 4;
+        if (/google/.test(n)) s += 3;
+        if (want === 'en-GB' ? /uk|british|gb|england/.test(n) : /us|american/.test(n)) s += 2;
+        if (/female/.test(n)) s += 1;
+        return s;
+      }
+      cand.sort(function (a, b) { return score(b) - score(a); });
+      return cand[0];
     } catch (e) { return null; }
   }
   if ('speechSynthesis' in window) {
@@ -661,7 +694,7 @@
 
   function loadWord() {
     state.rec = null; state.sp = null; state.rd = null;
-    state.tries = 0; state.attempts = 0;
+    state.tries = 0; state.attempts = 0; state.listen = false;
     state.recorded = false; state.listening = false;
   }
 
@@ -681,22 +714,31 @@
     return due.concat(fresh);
   }
 
+  function isReviewMode() {
+    var s = srs[WORD.word];
+    return !!(cfgGet('listenReview') && s && s.b >= 2);
+  }
+
+  function beginWord() {
+    loadWord();
+    setChrome('learn');
+    if (isReviewMode()) renderListenChoice();
+    else renderTeach();
+  }
+
   function startLesson() {
     queue = buildQueue();
     if (!queue.length) { toast('今天的词过完了，明天再来。'); return; }
     idx = 0;
     WORD = queue[0];
-    loadWord();
-    setChrome('learn');
-    renderTeach();
+    beginWord();
   }
 
   function nextWord() {
     if (idx + 1 >= queue.length) { goHome(); return; }
     idx += 1;
     WORD = queue[idx];
-    loadWord();
-    renderTeach();
+    beginWord();
   }
 
   function goSettings() {
@@ -780,10 +822,12 @@
         '<div class="set-group"><h2>学习</h2>' +
           segRow('每关选项', '认词时给几个中文选项', 'options', [['2', '2 选 1'], ['3', '3 选 1'], ['4', '4 选 1']]) +
           segRow('每日新词', '词库 ' + BANK.length + ' 个，每天过几个', 'daily', [['5', '5 个'], ['10', '10 个'], ['20', '20 个']]) +
+          switchRow('听音复习', '到期的词先听音选义，再听写', 'listenReview') +
           switchRow('跟读关', '麦克风不可用时会自动降级', 'read') +
         '</div>' +
         '<div class="set-group"><h2>发音</h2>' +
           switchRow('自动播报', '进入每一关时自动读一遍', 'auto') +
+          segRow('朗读语速', '自动播报、重听、慢速都用它', 'rate', [['0.8', '慢'], ['1', '正常'], ['1.15', '快']]) +
           segRow('朗读口音', '跟读和听音都用它', 'accent', [['uk', '英式'], ['us', '美式']]) +
         '</div>' +
         '<div class="set-group"><h2>外观</h2>' +
@@ -802,7 +846,7 @@
       seg.querySelectorAll('button').forEach(function (b) {
         b.onclick = function () {
           var v = b.getAttribute('data-v');
-          if (key === 'options' || key === 'daily') v = parseInt(v, 10);
+          if (key === 'options' || key === 'daily' || key === 'rate') v = parseFloat(v);
           cfgSet(key, v);
           if (key === 'accent') accent = v;
           seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -945,17 +989,18 @@
   }
 
   function pronBlock(p) {
+    var chips = p.syl.map(function (s) {
+      var body = p.auto ? '/' + s.t + '/' : s.t;
+      var sub = p.auto ? '' : '<i>/' + s.ipa + '/</i>';
+      return '<span class="syl' + (s.hi ? ' hi' : '') + (p.auto ? ' ipa' : '') + '"><b>' + body + '</b>' + sub + '</span>';
+    }).join('');
+    var tips = (p.tips || []).map(function (t) { return '<li>' + t + '</li>'; }).join('');
     return '<div class="pron">' +
       '<button class="pron-toggle" id="pronToggle" aria-expanded="false"><span>怎么读</span><span class="pron-plus" id="pronPlus">＋</span></button>' +
       '<div class="pron-body" id="pronBody" hidden>' +
-        '<div class="syl-row">' +
-          p.syl.map(function (s) {
-            return '<span class="syl' + (s.hi ? ' hi' : '') + '"><b>' + s.t + '</b><i>/' + s.ipa + '/</i></span>';
-          }).join('') +
-        '</div>' +
-        '<ul class="pron-list">' +
-          p.tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') +
-        '</ul>' +
+        '<div class="syl-row">' + chips + '</div>' +
+        (p.auto ? '<p class="pron-note">' + (p.short ? p.short + ' · ' : '') + '先听标准音，再按音节跟读。</p>' : '') +
+        (tips ? '<ul class="pron-list">' + tips + '</ul>' : '') +
         (p.wrong ? '<p class="pron-wrong">' + p.wrong + '</p>' : '') +
         '<button class="pron-slow" id="slowBtn">' + ICONS.speak + ' 慢速听</button>' +
       '</div>' +
@@ -1058,20 +1103,104 @@
       state.rec = true;
       btn.classList.add('correct');
       setFeedback('答对了。', 'ok');
-      window.setTimeout(function () { state.stage = 2; renderSpell(); }, 720);
+      window.setTimeout(goSpell, 720);
     } else {
       state.rec = false;
       btn.classList.add('wrong');
       buttons.forEach(function (b) { if (b.getAttribute('data-ok') === 'true') b.classList.add('correct'); });
       setFeedback('正确答案：' + zhOf(WORD), 'bad');
-      showContinue('继续', function () { state.stage = 2; renderSpell(); });
+      showContinue('继续', goSpell);
     }
+  }
+
+  function goSpell() {
+    state.stage = 2;
+    if (state.listen) renderDictation(); else renderSpell();
+  }
+
+  /* ----------------------------- 1b 听音选义 / 听写（复习） ----------------------------- */
+  function speakWord(delay, stage) {
+    window.setTimeout(function () {
+      if (state.stage === stage) say(WORD.word, 0.95);
+    }, delay || 0);
+  }
+
+  function renderListenChoice() {
+    state.stage = 1;
+    state.listen = true;
+    var n = Math.max(2, Math.min(4, cfgGet('options')));
+    var opts = pickOpts(n - 1);
+
+    paint(
+      '<section class="card quiz listen" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="quiz-head"><span class="step-label">听 · 认</span><span>' + wordPos() + '</span></div>' +
+        '<div class="listen-zone">' +
+          '<button class="speaker" id="replayBtn" aria-label="再听一遍">' + ICONS.speak + '</button>' +
+          '<p class="ask">听音，选出正确的中文意思</p>' +
+        '</div>' +
+        '<div class="options' + (n === 2 ? ' n2' : '') + '" id="options">' +
+          opts.map(function (o, i) {
+            return '<button class="opt" data-ok="' + o.ok + '"><b>' + 'ABCD'.charAt(i) + '</b><span>' + o.t + '</span></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="feedback" id="fb" aria-live="polite"></div>' +
+        '<div class="after" id="after"></div>' +
+      '</section>',
+      '按 1–' + n + ' 选择 · R 重听'
+    );
+
+    var buttons = $$('.opt');
+    buttons.forEach(function (btn) {
+      btn.onclick = function () { pick(btn, buttons); };
+    });
+    var replay = function () { say(WORD.word, 1); };
+    $('#replayBtn').onclick = replay;
+    keys = { num: function (i) { if (buttons[i]) buttons[i].click(); }, r: replay };
+    speakWord(260, 1);
+  }
+
+  function renderDictation() {
+    state.stage = 2;
+    state.tries = 0;
+    state.listen = true;
+    paint(
+      '<section class="card quiz spell dictation" style="--topic:' + WORD.topicColor + '">' +
+        '<div class="quiz-head"><span class="step-label">听 · 写</span><span>' + wordPos() + '</span></div>' +
+        '<div class="listen-zone">' +
+          '<button class="speaker mini" id="replayBtn" aria-label="再听一遍">' + ICONS.speak + '</button>' +
+          '<p class="ask">只听音，拼出这个单词</p>' +
+        '</div>' +
+        '<div class="spell-wrap">' +
+          '<input id="spellInput" class="spell-input" type="text" placeholder=" " maxlength="30" ' +
+            'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ' +
+            'inputmode="text" aria-label="拼写单词" />' +
+        '</div>' +
+        '<div class="spell-slots" id="slots" hidden aria-hidden="true"></div>' +
+        '<p class="spell-note">不区分大小写 · 点喇叭可重听</p>' +
+        '<div class="feedback" id="fb" aria-live="polite"></div>' +
+        '<div class="actions">' +
+          '<button class="btn btn-ghost" id="replayBtn2">再听一遍</button>' +
+          '<button class="btn btn-primary" id="submitBtn">提交 <kbd>⏎</kbd></button>' +
+        '</div>' +
+      '</section>',
+      '拼完按 ⏎ 提交 · R 重听'
+    );
+
+    var input = $('#spellInput');
+    input.focus();
+    var replay = function () { say(WORD.word, 1); };
+    $('#replayBtn').onclick = replay;
+    $('#replayBtn2').onclick = replay;
+    $('#submitBtn').onclick = submitSpell;
+    keys = { enter: submitSpell, r: replay };
+    speakWord(300, 2);
   }
 
   /* ----------------------------- 2 拼写 ----------------------------- */
   function renderSpell() {
     state.stage = 2;
     state.tries = 0;
+    state.listen = false;
     paint(
       '<section class="card quiz spell" style="--topic:' + WORD.topicColor + '">' +
         '<div class="quiz-head"><span class="step-label">第二关 · 写</span><span>' + wordPos() + '</span></div>' +
@@ -1209,10 +1338,70 @@
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
   }
 
+  var recStream = null, mediaRec = null, recChunks = [], lastAudioUrl = null, recOnlyOn = false;
+
+  function canRecord() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  }
+
+  function startRec() {
+    if (!canRecord() || mediaRec) return;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      try {
+        recStream = stream; recChunks = [];
+        mediaRec = new MediaRecorder(stream);
+        mediaRec.ondataavailable = function (e) {
+          if (e.data && e.data.size) recChunks.push(e.data);
+        };
+        mediaRec.onstop = function () {
+          try {
+            var blob = new Blob(recChunks, { type: mediaRec.mimeType || 'audio/webm' });
+            if (lastAudioUrl) URL.revokeObjectURL(lastAudioUrl);
+            lastAudioUrl = URL.createObjectURL(blob);
+            showPlayback();
+          } catch (e) {}
+          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+          mediaRec = null;
+        };
+        mediaRec.start();
+      } catch (e) {}
+    }).catch(function () {});
+  }
+
+  function stopRec() {
+    try { if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop(); } catch (e) {}
+  }
+
+  function showPlayback() {
+    var w = $('#voiceWrap');
+    if (!w) return;
+    w.hidden = false;
+    w.innerHTML = '<button class="pron-slow" id="myVoice">' + ICONS.speak + ' 听自己的</button>';
+    $('#myVoice').onclick = function () {
+      try { if (lastAudioUrl) new Audio(lastAudioUrl).play(); } catch (e) {}
+    };
+  }
+
+  function recordOnly() {
+    if (!recOnlyOn) {
+      recOnlyOn = true;
+      startRec();
+      setMicState('listening');
+      setReadHint('正在录音…再点一次停止');
+    } else {
+      recOnlyOn = false;
+      stopRec();
+      setMicState('ok');
+      setReadHint('回听自己的发音，和标准音对照。');
+      showContinue('继续（不记录朗读）', function () { state.stage = 4; renderResult(); });
+    }
+  }
+
   function renderRead() {
     state.stage = 3;
     state.attempts = 0;
     state.rd = null;
+    recOnlyOn = false;
     paint(
       '<section class="card quiz read" style="--topic:' + WORD.topicColor + '">' +
         '<div class="quiz-head"><span class="step-label">第三关 · 读</span><span>' + wordPos() + '</span></div>' +
@@ -1227,6 +1416,7 @@
           '<div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
         '</div>' +
         '<p class="read-hint" id="readHint">点击麦克风开始</p>' +
+        '<div class="voice-wrap" id="voiceWrap" hidden></div>' +
         '<div class="feedback" id="fb" aria-live="polite"></div>' +
         '<div class="after" id="after"></div>' +
       '</section>',
@@ -1241,6 +1431,12 @@
 
     window.setTimeout(function () {
       if (getSR()) return;
+      if (canRecord()) {
+        setReadHint('识别不可用，可以点麦克风录音，回听自己的发音。');
+        var mic = $('#micBtn');
+        if (mic) mic.onclick = recordOnly;
+        return;
+      }
       showUnsupported(location.protocol === 'file:'
         ? '用本机文件打开时浏览器会禁用麦克风。双击「启动.cmd」，从 localhost 打开就能跟读。'
         : '当前浏览器不支持语音识别，先听标准音，再自己读一遍。');
@@ -1298,6 +1494,7 @@
       };
       recognizer.onerror = function (ev) {
         state.listening = false;
+        stopRec();
         if (state.rd === true) return;
         setMicState('idle');
         var err = ev.error || 'unknown';
@@ -1315,24 +1512,40 @@
       };
       recognizer.onend = function () {
         state.listening = false;
+        stopRec();
         if (state.rd === true) return;
         setMicState('idle');
       };
 
       recognizer.start();
+      startRec();
     } catch (e) {
       showUnsupported('语音识别启动失败。');
     }
   }
 
+  function matchScore(alts) {
+    var target = normalize(WORD.word).replace(/[\s'-]/g, '');
+    var best = 0;
+    (alts || []).forEach(function (a) {
+      var h = normalize(a).replace(/[\s'-]/g, '');
+      var d = levenshtein(h, target);
+      var s = Math.max(0, Math.round(100 - d / Math.max(1, target.length) * 100));
+      if (s > best) best = s;
+    });
+    return best;
+  }
+
   function handleHeard(alts) {
     state.listening = false;
+    stopRec();
+    var score = matchScore(alts);
     var hit = alts.some(matchWord);
 
     if (hit) {
       state.rd = true;
       setMicState('ok');
-      setReadHint('识别通过。');
+      setReadHint('识别通过，相似度 ' + score + '%。');
       setFeedback('读对了。', 'ok');
       locked = true;
       window.setTimeout(function () { state.stage = 4; renderResult(); }, 900);
@@ -1350,7 +1563,11 @@
       showContinue('继续', function () { state.stage = 4; renderResult(); });
     } else {
       var tip = PRON[WORD.word] ? ' ' + PRON[WORD.word].short + '。' : '';
-      setReadHint('我听到的是 ' + (heard || '…') + '，再试一次。' + tip);
+      if (score >= 60) {
+        setReadHint('很接近了（相似度 ' + score + '%），再读一遍。' + tip);
+      } else {
+        setReadHint('我听到的是 ' + (heard || '…') + '，再试一次。' + tip);
+      }
     }
   }
 
@@ -1365,14 +1582,17 @@
   }
 
   function matchWord(text) {
-    var target = WORD.word;
-    var h = normalize(text).replace(/[^a-z' -]/g, '');
+    var target = normalize(WORD.word);
+    var h = normalize(text);
     if (!h) return false;
     if (h === target) return true;
     if (h.split(/\s+/).indexOf(target) > -1) return true;
+    var tj = target.replace(/[\s'-]/g, '');
     var joined = h.replace(/[\s'-]/g, '');
-    if (joined === target) return true;
-    return target.length > 3 && levenshtein(joined, target) <= 1;
+    if (joined === tj) return true;
+    var d = levenshtein(joined, tj);
+    if (tj.length > 3 && d <= 1) return true;
+    return tj.length >= 8 && d <= 2;
   }
 
   /* ----------------------------- 4 结算 ----------------------------- */
@@ -1387,14 +1607,15 @@
       if (!solid && queue.length < 12) queue.push(WORD);
     }
     var when = nextReviewText();
+    var pfx = state.listen ? '听、写' : '认、写';
     var sub = solid
       ? (readOff
-          ? '认、写通过，' + when
+          ? pfx + '通过，' + when
           : state.rd === true
             ? '三关通过，' + when
             : state.rd === false
-              ? '认、写通过，跟读没过，' + when
-              : '认、写通过，跟读没记录，' + when)
+              ? pfx + '通过，跟读没过，' + when
+              : pfx + '通过，跟读没记录，' + when)
       : '还有一关没过，' + when;
 
     paint(
@@ -1403,7 +1624,7 @@
         '<h2 class="result-word">' + WORD.word + '</h2>' +
         '<p class="result-sub">' + sub + '</p>' +
         '<div class="tally">' +
-          tallyRow('认 · 选出释义', state.rec) +
+          tallyRow(state.listen ? '听 · 选释义' : '认 · 选出释义', state.rec) +
           tallyRow('写 · 拼写单词', state.sp) +
           tallyRow('读 · 跟读发音', readOff ? 'off' : state.rd) +
         '</div>' +
